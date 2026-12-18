@@ -48,15 +48,18 @@ object Browser {
         val settings = GeckoRuntimeSettings.Builder()
             .contentBlocking(protection.build())
             .locales(options.getStringArray("languages"))
-            .preferredColorScheme(if (choice.dark) GeckoRuntimeSettings.COLOR_SCHEME_DARK
-                                  else GeckoRuntimeSettings.COLOR_SCHEME_LIGHT)
-            .automaticFontSizeAdjustment(false).fontSizeFactor(choice.scale)
             .loginAutofillEnabled(false).remoteDebuggingEnabled(false).consoleOutput(false)
         choice.profile?.let {
             settings.screenSizeOverride(it.width, it.height).displayDensityOverride(it.density)
                 .displayDpiOverride(it.dpi)
         }
-        runtime = GeckoRuntime.create(a.applicationContext, settings.build())
+        // GeckoView 162's settings copy constructor omits the scheme and font factor.
+        val configured = settings.build()
+            .setAutomaticFontSizeAdjustment(false)
+            .setFontSizeFactor(choice.scale)
+            .setPreferredColorScheme(if (choice.dark) GeckoRuntimeSettings.COLOR_SCHEME_DARK
+                                      else GeckoRuntimeSettings.COLOR_SCHEME_LIGHT)
+        runtime = GeckoRuntime.create(a.applicationContext, configured)
         runtime.delegate = GeckoRuntime.Delegate {
             activity?.finish()
             android.os.Process.killProcess(android.os.Process.myPid())

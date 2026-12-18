@@ -37,6 +37,7 @@ class Acceptance {
         .setBody("""<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">$body""")
 
     @Before fun setup() {
+        Configurator.getInstance().setWaitForIdleTimeout(500)
         device.setOrientationNatural()
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
@@ -106,7 +107,7 @@ class Acceptance {
             if (condition()) return
             SystemClock.sleep(100)
         } while (SystemClock.elapsedRealtime() < limit)
-        error("${test.methodName} timeout $label, activity=${device.currentPackageName} requests=$count last=${replies.peek()}")
+        error("${test.methodName} timeout $label, activity=${device.currentPackageName} requests=$count media=${queue("/permissions").peek()}")
     }
 
     private fun element(label: String): UiObject2? =
@@ -262,9 +263,9 @@ class Acceptance {
                 "same" -> ZoneId.systemDefault().id
                 else -> null
             }
-            assertTrue(label, label.contains(when(zone) {
-                null -> "回退"
-                first.getString("zone") -> "时区一致"
+            assertTrue(label, label.contains(when {
+                zone == null -> "回退"
+                ZoneId.of(zone).normalized() == ZoneId.of(first.getString("zone")).normalized() -> "时区一致"
                 else -> "时区未同步"
             }))
             destroy()
@@ -275,13 +276,14 @@ class Acceptance {
     }
 
     @Test fun M05() {
+        val colors = mutableListOf<Boolean>()
         val widths = mutableListOf<Double>()
         val body = mutableListOf<Double>()
         for ((index, scale) in listOf(.85f,1f,1.15f,1.3f).withIndex()) {
             val dark = index%2 == 0
             start("profile" to "720x1600_300","scale" to scale,"dark" to dark)
             val first = probe().getJSONObject("first")
-            assertEquals(dark, first.getBoolean("dark"))
+            colors.add(first.getBoolean("dark"))
             widths.add(first.getDouble("textWidth"))
             refresh()
             assertEquals(widths.last(),measurement().getJSONObject("first").getDouble("textWidth"),1.0)
@@ -291,7 +293,8 @@ class Acceptance {
             assertEquals(body.last(),report("/body").getDouble("width"),1.0)
             destroy()
         }
-        record("probe=$widths body=$body")
+        record("dark=$colors probe=$widths body=$body")
+        assertEquals(listOf(true,false,true,false), colors)
         assertTrue("probe=$widths body=$body", widths.zipWithNext().all { it.first < it.second } ||
             (widths.distinct().size == 1 && body.zipWithNext().all { it.first < it.second }))
     }

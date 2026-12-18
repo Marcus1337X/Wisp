@@ -2,6 +2,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>权限测试</title>
+<style>button{display:block;width:95%;min-height:56px;margin:6px auto;font:18px sans-serif}</style>
 <h1>权限测试</h1>
 <button id="geo">请求定位</button>
 <button id="camera">请求相机</button>
@@ -11,9 +12,9 @@
 <script>
 const output = document.querySelector('#out');
 let stream;
-const results = {};
+
 async function record(kind, result) {
-  results[kind] = result;
+
   output.textContent = `${kind}：${result}`;
   await fetch('/permissions', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({kind, result, activeTracks: stream?.getTracks().filter(t => t.readyState === 'live').length || 0}) });
 }
@@ -40,4 +41,5 @@ document.querySelector('#stop').onclick = async () => {
   stream = undefined;
   await record('媒体', `已停止 ${tracks.map(t => t.readyState).join(',') || '无活动轨道'}`);
 };
+requestAnimationFrame(() => requestAnimationFrame(() => { document.title='MEDIA_READY' }));
 </script>

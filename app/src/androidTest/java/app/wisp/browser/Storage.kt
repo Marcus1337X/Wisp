@@ -59,6 +59,7 @@ private fun JSONObject.assertEmptyStorage() {
     assertOptionalStorage(this, "sessionStorage", null)
     assertOptionalStorage(this, "indexedDB", null)
     assertOptionalStorage(this, "cacheStorage", null)
+    assertFalse("cached data remained: $this", optBoolean("cacheExists"))
     val worker = value("serviceWorker")
     assertTrue("serviceWorker expected false or unsupported, actual=$worker report=$this", worker == false || worker == "unsupported")
 }

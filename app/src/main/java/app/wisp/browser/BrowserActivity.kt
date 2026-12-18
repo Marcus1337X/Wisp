@@ -93,7 +93,11 @@ class BrowserActivity : Activity(), NavigationDelegate, GeckoSession.ContentDele
         val zone = intent.getStringExtra("zone")
         val system = ZoneId.systemDefault().id
         val country = intent.getStringExtra("country") ?: "地区查询回退"
-        val sync = when (zone) { null -> "系统时区"; system -> "时区一致"; else -> "时区未同步" }
+        val sync = when {
+            zone == null -> "系统时区"
+            ZoneId.of(zone).normalized() == ZoneId.systemDefault().normalized() -> "时区一致"
+            else -> "时区未同步"
+        }
         return "$country · ${intent.getStringArrayExtra("languages")!!.joinToString()}\n$sync · $system" +
             if (zone != null) "\n出口时区 $zone" else ""
     }

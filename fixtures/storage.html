@@ -40,7 +40,8 @@
     result.indexedDB = await new Promise((resolve, reject) => {
       const tx = db.transaction('values', mode === 'write' ? 'readwrite' : 'readonly');
       const store = tx.objectStore('values');
-      const request = mode === 'write' ? store.put(token, key) : store.get(key);
+      if (mode === 'write') store.put(token, key);
+      const request = store.get(key);
       let value = null;
       request.onsuccess = () => { value = request.result ?? null; };
       tx.oncomplete = () => resolve(value);
@@ -58,8 +59,8 @@
         const cache = await caches.open('wisp-probe');
         await cache.put(cacheUrl, new Response(token));
       }
-      const cache = await caches.open('wisp-probe');
-      const cached = await cache.match(cacheUrl);
+      const cached = await caches.match(cacheUrl);
+      result.cacheExists = await caches.has('wisp-probe');
       result.cacheStorage = cached ? await cached.text() : null;
     } catch (e) { result.failures.cacheStorage = `${e.name}: ${e.message}`; }
   } else result.cacheStorage = 'unsupported';
