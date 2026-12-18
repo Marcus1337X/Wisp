@@ -259,13 +259,16 @@ class Acceptance {
     @Test fun M04() {
         val phone = ZoneId.systemDefault()
         val errors = mutableListOf<String>()
-        for (key in listOf("US","JP","invalid","slow","same")) {
+        for (key in listOf("US","JP","invalid","slow","same","HK","ID","PH")) {
             start("endpoint" to "$base/region?$key")
             val data = probe()
             val first = data.getJSONObject("first")
             val expected = when(key) {
                 "US","same" -> "en-US"
                 "JP" -> "ja-JP"
+                "HK" -> "zh-HK"
+                "ID" -> "id-ID"
+                "PH" -> "fil-PH"
                 else -> android.os.LocaleList.getDefault()[0].toLanguageTag()
             }
             val label = info().getString("region")
@@ -275,7 +278,7 @@ class Acceptance {
             val zone = when(key) {
                 "US" -> "America/Los_Angeles"
                 "JP" -> "Asia/Tokyo"
-                "same" -> ZoneId.systemDefault().id
+                "same","HK","ID","PH" -> ZoneId.systemDefault().id
                 else -> null
             }
             val target = zone?.let { ZoneId.of(it) } ?: phone

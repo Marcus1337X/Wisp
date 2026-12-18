@@ -75,8 +75,13 @@ fun region(endpoint: String): Region? {
 fun locales(region: Region?, manual: String?): Array<String> {
     val system = LocaleList.getDefault()
     val tag = manual ?: region?.let { r ->
-        languages[r.country] ?: (0 until system.size()).map { system[it] }
+        oneClickLanguages[r.country] ?: languages[r.country] ?: (0 until system.size()).map { system[it] }
             .firstOrNull { it.country == r.country }?.toLanguageTag()
     } ?: return system.toLanguageTags().split(",").toTypedArray()
-    return arrayOf(tag, tag.substringBefore('-')).distinct().toTypedArray()
+    // Gecko bundles Tagalog as tl and Traditional Chinese as zh-TW.
+    return when (tag) {
+        "fil-PH" -> arrayOf(tag, "fil", "tl")
+        "zh-HK", "zh-MO" -> arrayOf(tag, "zh-TW", "zh")
+        else -> arrayOf(tag, tag.substringBefore('-')).distinct().toTypedArray()
+    }
 }

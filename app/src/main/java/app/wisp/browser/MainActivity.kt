@@ -100,13 +100,13 @@ class MainActivity : Activity() {
         val lookup = query && !data.getBoolean("offline")
         thread {
             val result = if (lookup) lookupRegion(endpoint) else null
-            val language = if (oneClick && result != null) oneClickLanguages[result.country] else manual
-            if (oneClick && result != null && language == null) {
+            if (oneClick && (result == null || result.country !in oneClickLanguages)) {
+                val message = if (result == null) "未能确认出口地区，请检查网络后重试。" else UNSUPPORTED_REGION
                 runOnUiThread {
                     busy = false
                     owner?.apply {
                         render()
-                        sheet("出口地区已变更", UNSUPPORTED_REGION, "环境管理", "取消") {
+                        sheet("无法匹配出口语言", message, "环境管理", "取消") {
                             if (it) status.performClick()
                         }
                     }
@@ -115,7 +115,7 @@ class MainActivity : Activity() {
             }
             data.putString("country", result?.country)
             data.putString("zone", result?.zone)
-            data.putStringArray("languages", locales(result, data.getString("language") ?: language))
+            data.putStringArray("languages", locales(result, data.getString("language") ?: manual))
             runOnUiThread {
                 val connection = object : ServiceConnection {
                     override fun onServiceConnected(name: ComponentName, binder: IBinder) {

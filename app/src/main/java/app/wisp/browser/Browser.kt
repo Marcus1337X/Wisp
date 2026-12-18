@@ -54,12 +54,16 @@ object Browser {
         // fontSizeFactor changes layout without changing screen size or DPR.
         val config = File(a.noBackupFilesDir, "text-zoom.yaml")
         config.writeText("prefs:\n  browser.display.os-zoom-behavior: 2\n")
+        // GeckoView appends LocaleList.getDefault() to Accept-Language. Limit
+        // that list to this environment in the dedicated browser process.
+        val requested = options.getStringArray("languages")!!
+        LocaleList.setDefault(LocaleList.forLanguageTags(requested.joinToString(",")))
         val settings = GeckoRuntimeSettings.Builder()
             .configFilePath(config.absolutePath)
             .allowInsecureConnections(preferences.https())
             .forceUserScalableEnabled(Option.ZOOM in preferences)
             .contentBlocking(protection.build())
-            .locales(options.getStringArray("languages"))
+            .locales(requested)
             .loginAutofillEnabled(false).remoteDebuggingEnabled(false).consoleOutput(false)
         // GeckoThread forwards these extras to content processes before JS starts.
         options.getString("zone")?.let { zone ->
