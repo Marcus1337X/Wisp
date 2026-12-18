@@ -43,20 +43,21 @@ val oneClickLanguages = mapOf(
 
 class Region(val country: String, val zone: String, val ip: String)
 
+private const val REGION_TIMEOUT_MS = 30_000
 const val REGION_ENDPOINT = "https://ipwho.is/?fields=success,ip,country_code,timezone"
 
 fun lookupRegion(endpoint: String = REGION_ENDPOINT): Region? {
     val task = FutureTask { region(endpoint) }
     thread { task.run() }
-    return try { task.get(5, TimeUnit.SECONDS) }
+    return try { task.get(REGION_TIMEOUT_MS.toLong(), TimeUnit.MILLISECONDS) }
     catch (_: TimeoutException) { task.cancel(true); null }
 }
 
 fun region(endpoint: String): Region? {
     val client = URL(endpoint).openConnection() as HttpURLConnection
     return try {
-        client.connectTimeout = 5000
-        client.readTimeout = 5000
+        client.connectTimeout = REGION_TIMEOUT_MS
+        client.readTimeout = REGION_TIMEOUT_MS
         client.instanceFollowRedirects = false
         client.useCaches = false
         val json = JSONObject(client.inputStream.bufferedReader().use { it.readText() })

@@ -57,7 +57,7 @@ class Acceptance {
                     "/region" -> {
                         val key = request.path!!.substringAfter('?')
                         val response = MockResponse()
-                        if (key == "slow") response.setBodyDelay(7, TimeUnit.SECONDS)
+                        if (key == "slow") response.setBodyDelay(35, TimeUnit.SECONDS)
                         val zone = when(key) {
                             "US" -> "America/Los_Angeles"
                             "JP" -> "Asia/Tokyo"
@@ -101,8 +101,8 @@ class Acceptance {
         android.util.Log.i("WispTest", "${test.methodName} $s")
     }
 
-    private fun await(label: String, condition: () -> Boolean) {
-        val limit = SystemClock.elapsedRealtime() + 30000
+    private fun await(label: String, timeoutMs: Long = 30_000L, condition: () -> Boolean) {
+        val limit = SystemClock.elapsedRealtime() + timeoutMs
         do {
             if (condition()) return
             SystemClock.sleep(100)
@@ -270,9 +270,11 @@ class Acceptance {
         for (key in listOf("invalid", "slow", "FR")) {
             home()
             Hooks.next = Bundle().apply { putString("endpoint", "$base/region?$key") }
+            val started = SystemClock.elapsedRealtime()
             click("新建环境")
             val reason = if (key == "FR") UNSUPPORTED_REGION else "出口 IP 查询失败，请重试"
-            await("无效或不支持的出口必须阻止创建") { element(reason) != null }
+            await("无效或不支持的出口必须阻止创建", 33_000L) { element(reason) != null }
+            if (key == "slow") assertTrue("出口查询过早超时", SystemClock.elapsedRealtime() - started >= 30_000L)
             assertNull(MainActivity.remote)
             click("关闭")
         }
