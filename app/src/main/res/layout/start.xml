@@ -1,0 +1,14 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:gravity="center" android:orientation="vertical" android:background="@color/mist">
+    <Space android:layout_width="1dp" android:layout_height="0dp" android:layout_weight="0.45"/>
+    <ImageView android:layout_width="300dp" android:layout_height="0dp" android:layout_weight="1.6"
+        android:scaleType="fitCenter" android:src="@drawable/vista" android:importantForAccessibility="no"/>
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:fontFamily="sans-serif-medium" android:textSize="44sp" android:letterSpacing="-0.04"
+        android:text="Wisp" android:textColor="@color/ink"/>
+    <TextView android:id="@+id/subtitle" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_marginTop="6dp" android:textColor="@color/muted" android:textSize="15sp"
+        android:text="临时环境 · 无痕浏览"/>
+    <Space android:layout_width="1dp" android:layout_height="0dp" android:layout_weight="0.6"/>
+</LinearLayout>

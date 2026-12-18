@@ -2,11 +2,15 @@ package app.wisp.browser
 
 import android.app.*
 import android.content.*
-import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
+import com.google.android.material.materialswitch.MaterialSwitch
+import com.google.android.material.chip.Chip
+import com.google.android.material.chip.ChipGroup
 import android.os.*
 import android.view.*
 import android.widget.*
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import java.io.File
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
@@ -15,15 +19,15 @@ import kotlin.concurrent.thread
 
 val Context.marker get() = File(noBackupFilesDir, "pending")
 fun Context.dp(value: Int) = (value * resources.displayMetrics.density).toInt()
-val teal = Color.rgb(16,85,78)
-fun Activity.screen(): LinearLayout {
-    val layout = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setOnApplyWindowInsetsListener { v, i ->
-            v.setPadding(i.systemWindowInsetLeft, i.systemWindowInsetTop,
-                i.systemWindowInsetRight, i.systemWindowInsetBottom)
-            i
-        }
+fun Activity.screen(keyboard: (Boolean) -> Unit = {}): LinearLayout {
+    WindowCompat.setDecorFitsSystemWindows(window, false)
+    val layout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    ViewCompat.setOnApplyWindowInsetsListener(layout) { v, insets ->
+        val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or
+            WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
+        v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+        keyboard(insets.isVisible(WindowInsetsCompat.Type.ime()))
+        insets
     }
     setContentView(layout)
     return layout
@@ -38,59 +42,68 @@ class MainActivity : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         val root = screen()
-        root.gravity = Gravity.CENTER
-        root.setBackgroundColor(Color.rgb(244,248,245))
-        root.addView(ImageView(this).apply { setImageResource(R.drawable.wisp) }, dp(82), dp(82))
-        root.addView(TextView(this).apply {
-            text = "Wisp"
-            textSize = 36f
-            setTextColor(teal)
-            gravity = Gravity.CENTER
-            setPadding(0, dp(12), 0, dp(42))
-        })
-        create = Button(this).apply {
-            textSize = 18f
-            setTextColor(Color.WHITE)
-            background = GradientDrawable().apply { setColor(teal); cornerRadius = dp(28).toFloat() }
-            setOnClickListener { launch() }
-        }
-        root.addView(create, dp(250), dp(56))
-        status = Button(this, null, android.R.attr.borderlessButtonStyle).apply {
-            textSize = 14f
-            setTextColor(teal)
-            isAllCaps = false
-            setOnClickListener { preferences() }
-        }
-        root.addView(status, -1, dp(84))
+        root.gravity = Gravity.CENTER_HORIZONTAL
+        val width = minOf(resources.displayMetrics.widthPixels, dp(480))
+        root.addView(layoutInflater.inflate(R.layout.start, root, false), LinearLayout.LayoutParams(-1,0,1f))
+        root.addView(layoutInflater.inflate(R.layout.home_actions, root, false), width, -2)
+        create = findViewById(R.id.create)
+        create.setOnClickListener { launch() }
+        status = findViewById(R.id.region)
+        status.setOnClickListener { preferences() }
+        query = state?.getBoolean("query", true) ?: true
+        manual = state?.getString("manual")
         owner = this
         render()
     }
 
+    override fun onSaveInstanceState(out: Bundle) {
+        super.onSaveInstanceState(out)
+        out.putBoolean("query", query)
+        out.putString("manual", manual)
+    }
+
     private fun preferences() {
-        val options = listOf("自动选择语言") + languages.values
         val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val enabled = CheckBox(this).apply { text = "创建时向 ipwho.is 查询地区"; isChecked = query }
-        val list = Spinner(this).apply {
-            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, options)
-            setSelection(options.indexOf(manual).coerceAtLeast(0))
+        val enabled = MaterialSwitch(this).apply {
+            text = "创建时查询出口地区"
+            isChecked = query
+            minHeight = dp(52)
         }
-        panel.addView(enabled)
-        panel.addView(list)
-        AlertDialog.Builder(this).setTitle("地区与语言").setView(panel)
-            .setNegativeButton("取消", null).setPositiveButton("确定") { _, _ ->
+        panel.addView(enabled, -1, -2)
+        val chips = ChipGroup(this).apply { isSingleSelection = true; isSelectionRequired = true }
+        val options = listOf(null) + languages.values
+        val labels = listOf("自动", "英语（美）", "英语（英）", "日语", "德语", "法语")
+        options.forEachIndexed { index, tag ->
+            val choice = Chip(this).apply {
+                id = View.generateViewId()
+                text = labels[index]
+                isCheckable = true
+                this.tag = tag
+            }
+            chips.addView(choice)
+            if (tag == manual) chips.check(choice.id)
+        }
+        panel.addView(chips)
+        sheet("地区与语言", "查询时 ipwho.is 会看到出口 IP。关闭查询后，网页使用手机时区。语言可单独选择。",
+            "确定", "取消", panel) { accepted ->
+            if (accepted) {
                 query = enabled.isChecked
-                manual = options.getOrNull(list.selectedItemPosition)?.takeUnless { it == options.first() }
+                manual = chips.findViewById<Chip>(chips.checkedChipId).tag as String?
                 render()
-            }.show()
+            }
+        }
     }
 
     private fun render() {
         create.isEnabled = !busy
         status.isEnabled = !busy
         create.text = if (busy) "正在创建…" else "新建环境"
-        val note = if (marker.exists()) "上次清理未完成，创建时重试\n" else ""
-        status.text = note + (manual ?: "自动语言") +
-            if (query) " · 地区设置 ›\n查询时 ipwho.is 会看到出口 IP" else " · 已关闭地区查询 ›"
+        val language = manual ?: if (query) "自动语言" else "系统语言"
+        status.text = (if (query) "自动匹配地区" else "已关闭地区查询") + "  ·  $language"
+        findViewById<TextView>(R.id.disclosure).text =
+            if (query) "查询地区时，ipwho.is 会看到出口 IP" else "网页将使用手机时区"
+        findViewById<TextView>(R.id.pending).visibility =
+            if (!busy && marker.exists()) View.VISIBLE else View.GONE
     }
 
     private fun launch() {

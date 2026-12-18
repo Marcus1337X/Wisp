@@ -1,6 +1,5 @@
 package app.wisp.browser
 
-import android.app.AlertDialog
 import android.content.pm.PackageManager
 import android.net.Uri
 import org.mozilla.geckoview.GeckoSession
@@ -12,11 +11,7 @@ class Permissions(private val activity: BrowserActivity) : PermissionDelegate {
     private var pending: Callback? = null
     private fun ask(uri: String, type: String, respond: (Boolean) -> Unit) {
         val site = Uri.parse(uri)
-        AlertDialog.Builder(activity).setTitle("允许使用$type？")
-            .setMessage("${site.scheme}://${site.authority}")
-            .setNegativeButton("拒绝") { _, _ -> respond(false) }
-            .setPositiveButton("允许") { _, _ -> respond(true) }
-            .setOnCancelListener { respond(false) }.show()
+        activity.sheet("允许使用$type？", "${site.scheme}://${site.authority}", "允许", "拒绝", decide = respond)
     }
     override fun onAndroidPermissionsRequest(session: GeckoSession, permissions: Array<out String>?, callback: Callback) {
         if (permissions.isNullOrEmpty() || pending != null) return callback.reject()

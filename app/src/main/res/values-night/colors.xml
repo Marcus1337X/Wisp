@@ -1,0 +1,12 @@
+<resources>
+    <color name="pine">#80D9C4</color>
+    <color name="on_pine">#00382F</color>
+    <color name="mint">#155045</color>
+    <color name="on_mint">#ABF3DF</color>
+    <color name="mist">#0E1715</color>
+    <color name="bar">#172320</color>
+    <color name="fog">#253632</color>
+    <color name="ink">#E1F0E9</color>
+    <color name="muted">#ADC7BE</color>
+    <color name="danger">#FFB4AB</color>
+</resources>

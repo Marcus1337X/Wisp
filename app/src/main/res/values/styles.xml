@@ -1,0 +1,28 @@
+<resources>
+    <style name="Theme.Wisp" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/pine</item>
+        <item name="colorOnPrimary">@color/on_pine</item>
+        <item name="colorPrimaryContainer">@color/mint</item>
+        <item name="colorOnPrimaryContainer">@color/on_mint</item>
+        <item name="colorSecondaryContainer">@color/mint</item>
+        <item name="colorOnSecondaryContainer">@color/on_mint</item>
+        <item name="colorSurface">@color/mist</item>
+        <item name="colorSurfaceContainerLow">@color/bar</item>
+        <item name="colorSurfaceContainer">@color/bar</item>
+        <item name="colorSurfaceContainerHigh">@color/bar</item>
+        <item name="colorSurfaceContainerHighest">@color/fog</item>
+        <item name="colorOnSurface">@color/ink</item>
+        <item name="colorOnSurfaceVariant">@color/muted</item>
+        <item name="android:windowBackground">@color/mist</item>
+        <item name="android:colorAccent">@color/pine</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+    <style name="Tool">
+        <item name="android:layout_width">48dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:background">?android:attr/selectableItemBackgroundBorderless</item>
+        <item name="android:tint">@color/ink</item>
+        <item name="android:scaleType">center</item>
+    </style>
+</resources>

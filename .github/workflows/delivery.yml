@@ -70,3 +70,9 @@ jobs:
           profile: pixel_6
           disable-animations: true
           script: python3 tools/upgrade.py || (adb logcat -d -s AndroidRuntime:E GeckoCrashHandler:E; exit 1)
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ui-api35
+          path: '*.png'
+          retention-days: 7

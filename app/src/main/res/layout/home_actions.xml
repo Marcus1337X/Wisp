@@ -1,0 +1,19 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:gravity="center_horizontal" android:orientation="vertical"
+    android:paddingHorizontal="24dp" android:paddingBottom="32dp">
+    <TextView android:id="@+id/pending" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:text="上次清理未完成，创建时重试" android:textColor="@color/danger" android:visibility="gone"/>
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/region" style="@style/Widget.Material3.Button.TextButton"
+        android:layout_width="match_parent" android:layout_height="52dp" android:textSize="15sp"
+        android:textAllCaps="false" android:textColor="@color/pine"
+        app:icon="@drawable/ic_tune" app:iconGravity="textEnd" app:iconSize="20dp" app:iconPadding="10dp"/>
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/create" android:layout_width="match_parent" android:layout_height="60dp"
+        android:layout_marginTop="4dp" android:textSize="17sp" android:insetTop="3dp" android:insetBottom="3dp"
+        app:cornerRadius="28dp" app:icon="@drawable/ic_add" app:iconGravity="textStart" app:iconSize="22dp"/>
+    <TextView android:id="@+id/disclosure" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_marginTop="12dp" android:gravity="center" android:textSize="13sp" android:textColor="@color/muted"/>
+</LinearLayout>

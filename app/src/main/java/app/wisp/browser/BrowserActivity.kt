@@ -2,10 +2,10 @@ package app.wisp.browser
 
 import android.app.*
 import android.content.Intent
-import android.graphics.Color
+import android.content.ClipboardManager
 import android.os.Bundle
 import android.provider.Settings
-import android.text.InputType
+import androidx.core.widget.doAfterTextChanged
 import android.view.*
 import android.view.inputmethod.*
 import android.widget.*
@@ -20,53 +20,81 @@ class BrowserActivity : Activity(), NavigationDelegate, GeckoSession.ContentDele
     private lateinit var address: EditText
     private lateinit var toolbar: LinearLayout
     private lateinit var notice: Button
-    private lateinit var previous: Button
-    private lateinit var next: Button
+    private lateinit var previous: ImageButton
+    private lateinit var next: ImageButton
+    private lateinit var landing: View
+    private lateinit var controls: View
+    private lateinit var progress: ProgressBar
     private val permissions = Permissions(this)
     private var bound = false
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        val root = screen()
-        address = EditText(this).apply {
-            hint = "输入网址"
-            contentDescription = "地址栏"
-            setSingleLine()
-            isSaveEnabled = false
-            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-            imeOptions = EditorInfo.IME_ACTION_GO or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
-            setSelectAllOnFocus(true)
-            setPadding(dp(16),0,dp(16),0)
-            setOnEditorActionListener { _, action, key ->
-                if (action == EditorInfo.IME_ACTION_GO || key?.keyCode == KeyEvent.KEYCODE_ENTER) {
-                    if (key == null || key.action == KeyEvent.ACTION_DOWN) visit(text.toString().trim())
-                    true
-                } else false
-            }
+        val root = screen { visible ->
+            controls.visibility = if (visible) View.GONE else View.VISIBLE
         }
-        root.addView(address, -1, dp(54))
+        root.setBackgroundColor(getColor(R.color.bar))
+        val content = FrameLayout(this)
+        root.addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
+        view = GeckoView(this).apply { isSaveEnabled = false }
+        content.addView(view, -1, -1)
+        landing = layoutInflater.inflate(R.layout.start, content, false)
+        landing.findViewById<TextView>(R.id.subtitle).text = "无痕环境已就绪"
+        landing.isFocusableInTouchMode = true
+        content.addView(landing)
+        landing.requestFocus()
+        progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            visibility = View.GONE
+        }
+        root.addView(progress, -1, dp(3))
         notice = Button(this).apply { visibility = View.GONE }
         root.addView(notice, -1, -2)
-        view = GeckoView(this).apply { isSaveEnabled = false }
-        root.addView(view, LinearLayout.LayoutParams(-1, 0, 1f))
-        toolbar = LinearLayout(this)
-        root.addView(toolbar, -1, dp(58))
-        fun tool(label: String, action: () -> Unit): Button {
-            val button = Button(this, null, android.R.attr.borderlessButtonStyle).apply {
-                text = label
-                setTextColor(if (label == "销毁") Color.rgb(165,54,45) else teal)
-                setPadding(0,0,0,0)
-                setOnClickListener { if (!Browser.locked) action() }
-            }
-            toolbar.addView(button, LinearLayout.LayoutParams(0,-1,1f))
-            return button
+        toolbar = layoutInflater.inflate(R.layout.browser_bar, root, false) as LinearLayout
+        root.addView(toolbar)
+        controls = findViewById(R.id.controls)
+        address = findViewById(R.id.address)
+        address.setOnEditorActionListener { _, action, key ->
+            if (action == EditorInfo.IME_ACTION_GO || key?.keyCode == KeyEvent.KEYCODE_ENTER) {
+                if (key == null || key.action == KeyEvent.ACTION_DOWN) visit(address.text.toString().trim())
+                true
+            } else false
         }
-        previous = tool("后退") { Browser.session.goBack() }
-        next = tool("前进") { Browser.session.goForward() }
-        tool("刷新") { Browser.session.reload() }
-        tool("信息") { details() }
-        tool("销毁") { confirm() }
+        val edit = findViewById<ImageButton>(R.id.edit_action)
+        val go = findViewById<ImageButton>(R.id.go)
+        fun updateEditor() {
+            val clear = address.hasFocus() && address.text.isNotEmpty()
+            edit.contentDescription = if (clear) "清空网址" else "粘贴网址"
+            edit.setImageResource(if (clear) R.drawable.ic_close else R.drawable.ic_content_paste)
+            go.visibility = if (address.hasFocus()) View.VISIBLE else View.GONE
+        }
+        address.setOnFocusChangeListener { _, _ -> updateEditor() }
+        address.doAfterTextChanged { updateEditor() }
+        edit.setOnClickListener {
+            if (address.hasFocus() && address.text.isNotEmpty()) {
+                address.text.clear()
+            } else {
+                val clip = getSystemService(ClipboardManager::class.java).primaryClip
+                val text = clip?.getItemAt(0)?.text
+                if (!text.isNullOrBlank()) {
+                    address.requestFocus()
+                    address.setText(text.toString().trim())
+                    address.setSelection(address.length())
+                } else Toast.makeText(this,"剪贴板中没有网址",Toast.LENGTH_SHORT).show()
+            }
+        }
+        go.setOnClickListener { visit(address.text.toString().trim()) }
+        previous = findViewById(R.id.previous)
+        next = findViewById(R.id.next)
+        previous.setOnClickListener { Browser.session.goBack() }
+        next.setOnClickListener { Browser.session.goForward() }
+        findViewById<View>(R.id.refresh).setOnClickListener {
+            if (Browser.url.isBlank()) {
+                address.requestFocus()
+                getSystemService(InputMethodManager::class.java).showSoftInput(address, 0)
+            } else Browser.session.reload()
+        }
+        findViewById<View>(R.id.details).setOnClickListener { details() }
+        findViewById<View>(R.id.destroy).setOnClickListener { confirm() }
         Browser.attach(this)
         if (Browser.choice.profile == null) Toast.makeText(this,"显示配置损坏，使用系统显示设置",Toast.LENGTH_LONG).show()
         onBackInvoked()
@@ -85,8 +113,8 @@ class BrowserActivity : Activity(), NavigationDelegate, GeckoSession.ContentDele
     }
 
     private fun confirm() {
-        AlertDialog.Builder(this).setTitle("销毁当前环境？").setMessage("网页将关闭，网站数据将被清理。")
-            .setNegativeButton("取消", null).setPositiveButton("确认销毁") { _, _ -> Browser.destroy() }.show()
+        sheet("销毁当前环境？", "将关闭网页并清理网站数据，此操作无法撤销。",
+            "确认销毁", "取消", destructive = true) { if (it) Browser.destroy() }
     }
 
     fun regionText(): String {
@@ -102,10 +130,12 @@ class BrowserActivity : Activity(), NavigationDelegate, GeckoSession.ContentDele
         val c = Browser.choice
         val mode = if (c.dark) "深色" else "浅色"
         val text = regionText() + "\n\n${c.profile?.id ?: "系统显示"} · $mode · ${c.scale}×\n\n无痕浏览 · 严格跟踪保护\n网站仍可通过账号、网络和设备关联访问。"
-        AlertDialog.Builder(this).setTitle("环境信息").setMessage(text)
-            .setPositiveButton("关闭", null).setNeutralButton("日期与时间") { _, _ ->
-                startActivity(Intent(Settings.ACTION_DATE_SETTINGS))
-            }.show()
+        val clock = Button(this, null, android.R.attr.borderlessButtonStyle).apply {
+            this.text = "日期与时间设置"
+            setTextColor(getColor(R.color.pine))
+            setOnClickListener { startActivity(Intent(Settings.ACTION_DATE_SETTINGS)) }
+        }
+        sheet("环境信息", text, "关闭", content = clock) { }
     }
 
     fun render() {
@@ -121,14 +151,24 @@ class BrowserActivity : Activity(), NavigationDelegate, GeckoSession.ContentDele
         } else if (!bound) {
             notice.visibility = View.GONE
             val session = Browser.session
+            session.progressDelegate = object : GeckoSession.ProgressDelegate {
+                override fun onProgressChange(session: GeckoSession, value: Int) {
+                    progress.progress = value
+                    progress.visibility = if (value in 1..99) View.VISIBLE else View.GONE
+                }
+                override fun onPageStop(session: GeckoSession, success: Boolean) {
+                    progress.visibility = View.GONE
+                }
+            }
             session.navigationDelegate = this
             session.contentDelegate = this
             session.permissionDelegate = permissions
             view.setSession(session)
             bound = true
             address.setText(Browser.url)
-            previous.isEnabled = Browser.back
-            next.isEnabled = Browser.forward
+            if (Browser.url.isNotEmpty()) landing.visibility = View.GONE
+            onCanGoBack(session, Browser.back)
+            onCanGoForward(session, Browser.forward)
         }
     }
 
@@ -150,6 +190,7 @@ class BrowserActivity : Activity(), NavigationDelegate, GeckoSession.ContentDele
             return
         }
         getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(address.windowToken,0)
+        landing.visibility = View.GONE
         view.requestFocus()
         notice.visibility = View.GONE
         Browser.session.loadUri(url)
@@ -160,6 +201,7 @@ class BrowserActivity : Activity(), NavigationDelegate, GeckoSession.ContentDele
 
     override fun onLocationChange(s: GeckoSession, url: String?, perms: List<GeckoSession.PermissionDelegate.ContentPermission>, gesture: Boolean) {
         if (url != null && web(url)) {
+            landing.visibility = View.GONE
             Browser.url = url
             address.setText(url)
         }

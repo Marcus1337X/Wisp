@@ -31,6 +31,11 @@ def tap(text, click=True):
     raise RuntimeError(f'Missing {text}: {xml}')
 
 
+def screenshot(name):
+    with open(name + '.png', 'wb') as image:
+        subprocess.run(['adb', 'exec-out', 'screencap', '-p'], stdout=image, check=True)
+
+
 loaded = threading.Event()
 
 
@@ -67,13 +72,29 @@ with http.server.HTTPServer(('127.0.0.1', 0), Page) as server:
             first = installed
         else:
             assert installed == first
+        if index:
+            tap('新建环境', click=False)
+            screenshot('home')
+            tap('自动匹配地区  ·  自动语言')
+            tap('确定', click=False)
+            screenshot('preferences')
+            tap('取消')
         tap('新建环境')
+        if index:
+            tap('销毁', click=False)
+            screenshot('browser')
         tap('地址栏')
+        if index:
+            tap('访问', click=False)
+            screenshot('keyboard')
         loaded.clear()
         adb('shell', 'input', 'text', 'http://127.0.0.1:8800/')
         adb('shell', 'input', 'keyevent', 'ENTER')
         assert loaded.wait(30), 'No JavaScript callback from release build'
         tap('销毁')
+        if index:
+            tap('确认销毁', click=False)
+            screenshot('confirm')
         tap('确认销毁')
         tap('新建环境', click=False)
 print('Upgrade and both browser lifecycles verified')
