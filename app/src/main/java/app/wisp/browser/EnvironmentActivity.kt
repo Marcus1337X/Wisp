@@ -11,6 +11,8 @@ import com.google.android.material.card.MaterialCardView
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.materialswitch.MaterialSwitch
+import java.util.Locale
+import kotlin.concurrent.thread
 
 const val MANAGE_ENVIRONMENT = 20
 const val EDIT_CURRENT = Activity.RESULT_FIRST_USER
@@ -66,7 +68,9 @@ class EnvironmentActivity : Activity() {
         updateSummary()
         body.addView(label("隐私与数据", 18f, R.color.ink).apply { setPadding(0,dp(28),0,dp(10)) })
         body.addView(label("严格跟踪保护始终开启。历史记录只在当前环境内可见。销毁后会关闭页面并清理网站数据。", 15f, R.color.muted))
-        body.addView(label("出口地区只在新建时查询。更换网络后，重新创建环境即可更新网页时区。", 15f, R.color.muted).apply {
+        val hint = if (active) "更换网络后，重新创建环境即可更新网页时区。"
+            else "一键配置会启用自动语言和时区。ipwho.is 会看到出口 IP，应用不保存 IP。新建时会重新查询，以当时的网络为准。"
+        body.addView(label(hint, 15f, R.color.muted).apply {
             setPadding(0, dp(12), 0, 0)
         })
         val actions = LinearLayout(this).apply {
@@ -74,12 +78,13 @@ class EnvironmentActivity : Activity() {
             setPadding(dp(22),0,dp(22),dp(20))
         }
         root.addView(actions, -1, -2)
-        fun action(title: String, primary: Boolean = false, click: () -> Unit) {
+        fun action(title: String, primary: Boolean = false, click: (() -> Unit)? = null): MaterialButton {
             val button = if (primary) MaterialButton(this) else
                 MaterialButton(this, null, com.google.android.material.R.attr.materialButtonTonalStyle)
             button.text = title
-            button.setOnClickListener { click() }
+            if (click != null) button.setOnClickListener { click() }
             actions.addView(button, -1, dp(56))
+            return button
         }
         if (active) {
             action("日期与时间设置") { startActivity(Intent(Settings.ACTION_DATE_SETTINGS)) }
@@ -87,8 +92,33 @@ class EnvironmentActivity : Activity() {
             action("销毁当前环境") { setResult(RESULT_OK); finish() }
             action("返回浏览", true) { finish() }
         } else {
-            action("地区与语言") { preferences() }
-            action("新建环境", true) { setResult(RESULT_OK); finish() }
+            val manual = action("地区与语言") { preferences() }
+            val auto = action("按出口 IP 一键配置")
+            val create = action("新建环境", true) { setResult(RESULT_OK); finish() }
+            auto.setOnClickListener {
+                val controls = listOf(manual, auto, create)
+                controls.forEach { it.isEnabled = false }
+                auto.text = "正在识别出口地区…"
+                scroll.scrollTo(0, 0)
+                updateSummary()
+                thread {
+                    val result = lookupRegion()
+                    runOnUiThread {
+                        if (isFinishing || isDestroyed) return@runOnUiThread
+                        controls.forEach { it.isEnabled = true }
+                        auto.text = "按出口 IP 一键配置"
+                        if (result == null) {
+                            summary.append("\n\n查询失败，已保留原设置。请检查网络后重试。")
+                        } else {
+                            defaults.edit().putBoolean("query", true).remove("manual").apply()
+                            val country = Locale("", result.country).getDisplayCountry(Locale.SIMPLIFIED_CHINESE)
+                            val language = locales(result, null).first()
+                            val recovery = if (marker.exists()) "新建时将先重试清理。\n" else ""
+                            summary.text = "${recovery}已启用自动配置 · $country (${result.country})\n网页语言 · $language\n网页时区 · ${result.zone}\n显示、主题和字号 · 每次随机"
+                        }
+                    }
+                }
+            }
             action("返回首页") { finish() }
         }
     }

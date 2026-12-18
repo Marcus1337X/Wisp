@@ -80,6 +80,7 @@ with http.server.HTTPServer(('127.0.0.1', 0), Page) as server:
             screenshot('defaults')
             tap('取消')
             tap('环境管理')
+            tap('按出口 IP 一键配置')
             tap('地区与语言', click=False)
             screenshot('manage')
             tap('地区与语言')

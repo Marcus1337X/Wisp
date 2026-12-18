@@ -9,9 +9,6 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import java.io.File
-import java.util.concurrent.FutureTask
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.TimeoutException
 import kotlin.concurrent.thread
 
 val Context.marker get() = File(noBackupFilesDir, "pending")
@@ -98,15 +95,10 @@ class MainActivity : Activity() {
         render()
         val data = Hooks.options()
         for (option in options()) data.putBoolean(option.name, true)
-        val endpoint = data.getString("endpoint") ?: "https://ipwho.is/?fields=success,country_code,timezone"
+        val endpoint = data.getString("endpoint") ?: REGION_ENDPOINT
         val lookup = query && !data.getBoolean("offline")
         thread {
-            val task = FutureTask { region(endpoint) }
-            val result = if (lookup) {
-                thread { task.run() }
-                try { task.get(5, TimeUnit.SECONDS) }
-                catch (_: TimeoutException) { task.cancel(true); null }
-            } else null
+            val result = if (lookup) lookupRegion(endpoint) else null
             data.putString("country", result?.country)
             data.putString("zone", result?.zone)
             data.putStringArray("languages", locales(result, data.getString("language") ?: manual))

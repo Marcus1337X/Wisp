@@ -9,6 +9,10 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.time.ZoneId
 import java.util.Locale
+import java.util.concurrent.FutureTask
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+import kotlin.concurrent.thread
 
 fun Context.profiles(): List<Profile> {
     return try {
@@ -32,6 +36,16 @@ val languages = mapOf("US" to "en-US", "GB" to "en-GB", "JP" to "ja-JP",
     "DE" to "de-DE", "FR" to "fr-FR")
 
 data class Region(val country: String, val zone: String)
+
+const val REGION_ENDPOINT = "https://ipwho.is/?fields=success,country_code,timezone"
+
+fun lookupRegion(endpoint: String = REGION_ENDPOINT): Region? {
+    val task = FutureTask { region(endpoint) }
+    thread { task.run() }
+    return try { task.get(5, TimeUnit.SECONDS) }
+    catch (_: TimeoutException) { task.cancel(true); null }
+}
+
 fun region(endpoint: String): Region? {
     val client = URL(endpoint).openConnection() as HttpURLConnection
     return try {
