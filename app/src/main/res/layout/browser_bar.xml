@@ -30,7 +30,7 @@
         <com.google.android.material.button.MaterialButton android:id="@+id/details"
             style="@style/Widget.Material3.Button.TonalButton"
             android:layout_width="wrap_content" android:layout_height="48dp"
-            android:contentDescription="信息" android:text="无痕" android:textSize="14sp"
+            android:contentDescription="环境管理" android:text="环境" android:textSize="14sp"
             android:minWidth="0dp" android:paddingHorizontal="14dp"
             app:icon="@drawable/ic_verified_user" app:iconSize="18dp" app:iconPadding="6dp"/>
         <Space android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1"/>

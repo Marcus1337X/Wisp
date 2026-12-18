@@ -14,6 +14,7 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <activity android:name=".EnvironmentActivity" android:exported="false" android:stateNotNeeded="true"/>
         <service android:name=".BrowserService" android:process=":browser" android:exported="false"/>
         <activity android:name=".BrowserActivity" android:process=":browser" android:exported="false"
             android:windowSoftInputMode="adjustResize"/>

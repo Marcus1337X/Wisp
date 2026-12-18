@@ -2,9 +2,6 @@ package app.wisp.browser
 
 import android.app.*
 import android.content.*
-import com.google.android.material.materialswitch.MaterialSwitch
-import com.google.android.material.chip.Chip
-import com.google.android.material.chip.ChipGroup
 import android.os.*
 import android.view.*
 import android.widget.*
@@ -21,6 +18,12 @@ val Context.marker get() = File(noBackupFilesDir, "pending")
 fun Context.dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 fun Activity.screen(keyboard: (Boolean) -> Unit = {}): LinearLayout {
     WindowCompat.setDecorFitsSystemWindows(window, false)
+    val light = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) !=
+        android.content.res.Configuration.UI_MODE_NIGHT_YES
+    WindowCompat.getInsetsController(window, window.decorView).apply {
+        isAppearanceLightStatusBars = light
+        isAppearanceLightNavigationBars = light
+    }
     val layout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
     ViewCompat.setOnApplyWindowInsetsListener(layout) { v, insets ->
         val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or
@@ -51,7 +54,9 @@ class MainActivity : Activity() {
         create = findViewById(R.id.create)
         create.setOnClickListener { launch() }
         status = findViewById(R.id.region)
-        status.setOnClickListener { preferences() }
+        status.setOnClickListener {
+            startActivityForResult(Intent(this, EnvironmentActivity::class.java), MANAGE_ENVIRONMENT)
+        }
         query = defaults.getBoolean("query", true)
         manual = defaults.getString("manual", null)
         findViewById<View>(R.id.defaults).setOnClickListener {
@@ -65,36 +70,13 @@ class MainActivity : Activity() {
         render()
     }
 
-    private fun preferences() {
-        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val enabled = MaterialSwitch(this).apply {
-            text = "创建时查询出口地区"
-            isChecked = query
-            minHeight = dp(52)
-        }
-        panel.addView(enabled, -1, -2)
-        val chips = ChipGroup(this).apply { isSingleSelection = true; isSelectionRequired = true }
-        val options = listOf(null) + languages.values
-        val labels = listOf("自动", "英语（美）", "英语（英）", "日语", "德语", "法语")
-        options.forEachIndexed { index, tag ->
-            val choice = Chip(this).apply {
-                id = View.generateViewId()
-                text = labels[index]
-                isCheckable = true
-                this.tag = tag
-            }
-            chips.addView(choice)
-            if (tag == manual) chips.check(choice.id)
-        }
-        panel.addView(chips)
-        sheet("地区与语言", "查询时 ipwho.is 会看到出口 IP。关闭查询后，网页使用手机时区。语言可单独选择。",
-            "确定", "取消", panel) { accepted ->
-            if (accepted) {
-                query = enabled.isChecked
-                manual = chips.findViewById<Chip>(chips.checkedChipId).tag as String?
-                defaults.edit().putBoolean("query", query).putString("manual", manual).apply()
-                render()
-            }
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == MANAGE_ENVIRONMENT) {
+            query = defaults.getBoolean("query", true)
+            manual = defaults.getString("manual", null)
+            render()
+            if (resultCode == RESULT_OK) launch()
         }
     }
 
@@ -103,8 +85,7 @@ class MainActivity : Activity() {
         status.isEnabled = !busy
         findViewById<View>(R.id.defaults).isEnabled = !busy
         create.text = if (busy) "正在创建…" else "新建环境"
-        val language = manual ?: if (query) "自动语言" else "系统语言"
-        status.text = (if (query) "自动匹配地区" else "已关闭地区查询") + "  ·  $language"
+        status.text = "环境管理"
         findViewById<TextView>(R.id.disclosure).text =
             if (query) "查询地区时，ipwho.is 会看到出口 IP" else "网页将使用手机时区"
         findViewById<TextView>(R.id.pending).visibility =

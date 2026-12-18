@@ -4,7 +4,6 @@ import android.app.*
 import android.content.Intent
 import android.content.ClipboardManager
 import android.os.Bundle
-import android.provider.Settings
 import androidx.core.widget.doAfterTextChanged
 import android.view.*
 import android.view.inputmethod.*
@@ -147,13 +146,18 @@ class BrowserActivity : Activity(), NavigationDelegate, GeckoSession.ContentDele
     private fun details() {
         val c = Browser.choice
         val mode = if (c.dark) "深色" else "浅色"
-        val text = regionText() + "\n\n${c.profile?.id ?: "系统显示"} · $mode · ${c.scale}×\n\n无痕浏览 · 严格跟踪保护\n网站仍可通过账号、网络和设备关联访问。"
-        val clock = Button(this, null, android.R.attr.borderlessButtonStyle).apply {
-            this.text = "日期与时间设置"
-            setTextColor(getColor(R.color.pine))
-            setOnClickListener { startActivity(Intent(Settings.ACTION_DATE_SETTINGS)) }
+        val display = c.profile?.let { "${it.width} × ${it.height} · ${it.dpi} DPI" } ?: "系统显示"
+        val text = regionText() + "\n\n$display\n网页主题 · $mode  /  字号 ${c.scale}×\n当前历史 · ${Browser.history.size} 条"
+        startActivityForResult(Intent(this, EnvironmentActivity::class.java)
+            .putExtra("current", text).putExtra("secure", Option.SECURE in Browser.preferences), MANAGE_ENVIRONMENT)
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == MANAGE_ENVIRONMENT && !Browser.locked) when (resultCode) {
+            RESULT_OK -> confirm()
+            EDIT_CURRENT -> settingsSheet(Browser.preferences, true, Browser::configure)
         }
-        sheet("环境信息", text, "关闭", content = clock) { }
     }
 
     fun render() {
