@@ -66,11 +66,7 @@ class EnvironmentActivity : Activity() {
         summary.setPadding(0,dp(16),0,0)
         status.addView(summary)
         updateSummary()
-        body.addView(label("隐私与数据", 18f, R.color.ink).apply { setPadding(0,dp(28),0,dp(10)) })
-        body.addView(label("严格跟踪保护始终开启。历史记录只在当前环境内可见。销毁后会关闭页面并清理网站数据。", 15f, R.color.muted))
-        val hint = if (active) "更换网络后，重新创建环境即可更新网页时区。"
-            else "一键配置会启用自动语言和时区。ipwho.is 会看到出口 IP，应用不保存 IP。新建时会重新查询，以当时的网络为准。"
-        body.addView(label(hint, 15f, R.color.muted).apply {
+        if (!active) body.addView(label("地区查询会向 ipwho.is 显示出口 IP", 14f, R.color.muted).apply {
             setPadding(0, dp(12), 0, 0)
         })
         val actions = LinearLayout(this).apply {
@@ -108,7 +104,7 @@ class EnvironmentActivity : Activity() {
                         controls.forEach { it.isEnabled = true }
                         auto.text = "按出口 IP 一键配置"
                         if (result == null) {
-                            summary.append("\n\n查询失败，已保留原设置。请检查网络后重试。")
+                            summary.append("\n\n查询失败，已保留原设置。")
                         } else if (result.country !in oneClickLanguages) {
                             summary.text = UNSUPPORTED_REGION
                         } else {
@@ -117,7 +113,7 @@ class EnvironmentActivity : Activity() {
                             val country = Locale("", result.country).getDisplayCountry(Locale.SIMPLIFIED_CHINESE)
                             val language = oneClickLanguages.getValue(result.country)
                             val recovery = if (marker.exists()) "新建时将先重试清理。\n" else ""
-                            summary.text = "${recovery}已启用自动配置 · $country (${result.country})\n网页语言 · $language\n网页时区 · ${result.zone}\n显示、主题和字号 · 每次随机"
+                            summary.text = "${recovery}$country (${result.country})\n网页语言 · $language\n网页时区 · ${result.zone}\n显示 · 随机"
                         }
                     }
                 }
@@ -133,7 +129,7 @@ class EnvironmentActivity : Activity() {
         val zone = if (query) "跟随出口地区" else "跟随手机"
         val recovery = if (marker.exists()) "新建时将先重试清理。\n" else ""
         summary.text = intent.getStringExtra("current") ?:
-            "${recovery}网页语言 · $language\n网页时区 · $zone\n显示、主题和字号 · 每次随机"
+            "${recovery}网页语言 · $language\n网页时区 · $zone\n显示 · 随机"
     }
 
     private fun preferences() {
@@ -160,7 +156,7 @@ class EnvironmentActivity : Activity() {
             if (tag == manual) chips.check(choice.id)
         }
         panel.addView(chips)
-        sheet("地区与语言", "查询时 ipwho.is 会看到出口 IP。保存后退出一键配置。关闭查询后，网页使用手机时区。",
+        sheet("地区与语言", "保存后退出一键配置。",
             "确定", "取消", panel) { accepted ->
             if (accepted) {
                 val selected = chips.findViewById<Chip>(chips.checkedChipId).tag as String?

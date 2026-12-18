@@ -17,6 +17,7 @@ object Browser {
     var locked = true
     var error = false
     var open = false
+    var pendingInput: String? = null
     var url = ""
     var title = ""
     var back = false

@@ -12,31 +12,29 @@
         <EditText android:id="@+id/address" android:layout_width="0dp" android:layout_weight="1"
             android:layout_height="match_parent" android:background="@null" android:textColor="@color/ink"
             android:textColorHint="@color/muted" android:textSize="16sp" android:paddingHorizontal="10dp"
-            android:singleLine="true" android:hint="搜索或输入网址" android:contentDescription="地址栏"
+            android:singleLine="true" android:hint="Google 搜索或输入网址" android:contentDescription="地址栏"
             android:importantForAutofill="noExcludeDescendants" android:saveEnabled="false"
             android:selectAllOnFocus="true" android:inputType="text|textNoSuggestions"
             android:imeOptions="actionGo|flagNoPersonalizedLearning" android:textDirection="ltr"/>
         <ImageButton android:id="@+id/edit_action" style="@style/Tool"
-            android:src="@drawable/ic_content_paste" android:contentDescription="粘贴网址"/>
+            android:src="@drawable/ic_content_paste" android:contentDescription="粘贴"/>
         <ImageButton android:id="@+id/go" style="@style/Tool" android:visibility="gone"
             android:tint="@color/pine" android:src="@drawable/ic_arrow_forward" android:contentDescription="访问"/>
     </LinearLayout>
-    <ImageButton android:id="@+id/settings" style="@style/Tool" android:layout_marginStart="4dp"
-        android:src="@drawable/ic_settings" android:contentDescription="当前环境设置"/>
+    <ImageButton android:id="@+id/refresh" style="@style/Tool" android:layout_marginStart="4dp"
+        android:src="@drawable/ic_refresh" android:contentDescription="刷新"/>
     </LinearLayout>
-    <LinearLayout android:id="@+id/controls" android:layout_width="match_parent" android:layout_height="56dp"
+    <LinearLayout android:id="@+id/controls" android:layout_width="match_parent" android:layout_height="52dp"
         android:gravity="center_vertical" android:paddingTop="4dp">
-        <ImageButton android:id="@+id/details" style="@style/Tool.Navigation"
-            android:src="@drawable/ic_verified_user" android:contentDescription="环境管理"/>
-        <ImageButton android:id="@+id/destroy" style="@style/Tool.Navigation"
-            android:src="@drawable/ic_delete_outline" android:contentDescription="销毁"/>
-        <ImageButton android:id="@+id/history" style="@style/Tool.Navigation"
-            android:src="@drawable/ic_history" android:contentDescription="历史记录"/>
         <ImageButton android:id="@+id/previous" style="@style/Tool.Navigation"
             android:src="@drawable/ic_arrow_back" android:contentDescription="后退"/>
         <ImageButton android:id="@+id/next" style="@style/Tool.Navigation"
             android:src="@drawable/ic_arrow_forward" android:contentDescription="前进"/>
-        <ImageButton android:id="@+id/refresh" style="@style/Tool.Navigation"
-            android:src="@drawable/ic_refresh" android:contentDescription="刷新"/>
+        <ImageButton android:id="@+id/history" style="@style/Tool.Navigation"
+            android:src="@drawable/ic_history" android:contentDescription="历史记录"/>
+        <ImageButton android:id="@+id/details" style="@style/Tool.Navigation"
+            android:src="@drawable/ic_verified_user" android:contentDescription="环境管理"/>
+        <ImageButton android:id="@+id/settings" style="@style/Tool.Navigation"
+            android:src="@drawable/ic_settings" android:contentDescription="当前环境设置"/>
     </LinearLayout>
 </LinearLayout>

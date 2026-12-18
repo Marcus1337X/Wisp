@@ -153,14 +153,15 @@ class Acceptance {
         val center = button.visibleCenter
         button.click()
         if (test.methodName in listOf("M01","M02")) device.click(center.x,center.y)
-        await("创建浏览环境") { element("地址栏")?.isEnabled == true && element("销毁") != null }
+        await("创建浏览环境") { element("地址栏")?.isEnabled == true && element("环境管理") != null }
         record("start " + info())
     }
 
     fun destroy() {
         if (MainActivity.remote == null) return
         if (test.methodName == "M02") {
-            click("销毁")
+            click("环境管理")
+            click("销毁当前环境")
             val button = device.wait(Until.findObject(By.text("确认销毁")), 5000)!!
             val p = button.visibleCenter
             button.click()

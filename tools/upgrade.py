@@ -90,7 +90,7 @@ with http.server.HTTPServer(('127.0.0.1', 0), Page) as server:
             tap('返回首页')
         tap('新建环境')
         if index:
-            tap('销毁', click=False)
+            tap('环境管理', click=False)
             screenshot('browser')
         tap('地址栏')
         if index:
@@ -110,8 +110,9 @@ with http.server.HTTPServer(('127.0.0.1', 0), Page) as server:
             screenshot('settings')
             tap('取消')
             tap('环境管理')
-            tap('返回浏览')
-        tap('销毁')
+            tap('销毁当前环境')
+        else:
+            tap('销毁')
         if index:
             tap('确认销毁', click=False)
             screenshot('confirm')

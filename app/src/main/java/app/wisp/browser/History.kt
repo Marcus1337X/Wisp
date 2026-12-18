@@ -55,9 +55,9 @@ fun BrowserActivity.showHistory(open: (String) -> Unit) {
         adapter.notifyDataSetChanged()
         empty.visibility = if (shown.isEmpty()) View.VISIBLE else View.GONE
     }
-    val dialog = sheet("历史记录", "仅保留在当前环境，销毁时自动清除。", "清空记录", "关闭", panel, true) {
+    val dialog = sheet("历史记录", "销毁环境后自动清除", "清空记录", "关闭", panel, true) {
         if (it && !Browser.locked) {
-            sheet("清空历史记录？", "同时清空前进和后退记录，保留当前页面。", "确认清空", "取消", destructive = true) { clear ->
+            sheet("清空历史记录？", "同时清空前进和后退记录。", "确认清空", "取消", destructive = true) { clear ->
                 if (clear && !Browser.locked) {
                     Browser.history.clear()
                     Browser.session.purgeHistory()

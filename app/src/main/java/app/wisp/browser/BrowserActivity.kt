@@ -38,7 +38,6 @@ class BrowserActivity : Activity(), NavigationDelegate, GeckoSession.ContentDele
         view = GeckoView(this).apply { isSaveEnabled = false }
         content.addView(view, -1, -1)
         landing = layoutInflater.inflate(R.layout.start, content, false)
-        landing.findViewById<TextView>(R.id.subtitle).text = "无痕浏览 · Google 搜索"
         landing.isFocusableInTouchMode = true
         content.addView(landing)
         landing.requestFocus()
@@ -64,7 +63,7 @@ class BrowserActivity : Activity(), NavigationDelegate, GeckoSession.ContentDele
         val edit = findViewById<ImageButton>(R.id.edit_action)
         val go = findViewById<ImageButton>(R.id.go)
         fun updateEditor() {
-            settings.visibility = if (address.hasFocus()) View.GONE else View.VISIBLE
+            findViewById<View>(R.id.refresh).visibility = if (address.hasFocus()) View.GONE else View.VISIBLE
             val clear = address.hasFocus() && address.text.isNotEmpty()
             edit.contentDescription = if (clear) "清空输入" else "粘贴"
             edit.setImageResource(if (clear) R.drawable.ic_close else R.drawable.ic_content_paste)
@@ -97,7 +96,6 @@ class BrowserActivity : Activity(), NavigationDelegate, GeckoSession.ContentDele
             } else Browser.session.reload()
         }
         findViewById<View>(R.id.details).setOnClickListener { details() }
-        findViewById<View>(R.id.destroy).setOnClickListener { confirm() }
         Browser.attach(this)
         updateScreenProtection()
         if (Browser.choice.profile == null) Toast.makeText(this,"显示配置损坏，使用系统显示设置",Toast.LENGTH_LONG).show()
@@ -125,7 +123,7 @@ class BrowserActivity : Activity(), NavigationDelegate, GeckoSession.ContentDele
     }
 
     private fun confirm() {
-        sheet("销毁当前环境？", "将关闭网页并清理网站数据，此操作无法撤销。",
+        sheet("销毁当前环境？", "历史记录和网站数据将被清除。",
             "确认销毁", "取消", destructive = true) { if (it) Browser.destroy() }
     }
 
@@ -186,6 +184,7 @@ class BrowserActivity : Activity(), NavigationDelegate, GeckoSession.ContentDele
             if (Browser.url.isNotEmpty()) landing.visibility = View.GONE
             onCanGoBack(session, Browser.back)
             onCanGoForward(session, Browser.forward)
+            openPending()
         }
     }
 
@@ -193,6 +192,14 @@ class BrowserActivity : Activity(), NavigationDelegate, GeckoSession.ContentDele
         val uri = android.net.Uri.parse(url)
         return uri.scheme in listOf("http","https") && !uri.host.isNullOrBlank() && uri.userInfo == null &&
             url.none { it.isWhitespace() || it == '\\' }
+    }
+
+    fun openPending() {
+        if (!bound || Browser.locked) return
+        val input = Browser.pendingInput ?: return
+        Browser.pendingInput = null
+        address.setText(input)
+        submitAddress()
     }
 
     private fun submitAddress() {

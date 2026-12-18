@@ -3,7 +3,6 @@ package app.wisp.browser
 import android.app.Activity
 import android.view.View
 import android.widget.LinearLayout
-import android.widget.TextView
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.materialswitch.MaterialSwitch
@@ -43,20 +42,9 @@ fun Activity.settingsSheet(initial: Set<Option>, temporary: Boolean, save: (Set<
     val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
     val tabs = ChipGroup(this).apply { isSingleSelection = true; isSelectionRequired = true }
     val rows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-    val note = TextView(this).apply {
-        setTextColor(getColor(R.color.muted))
-        textSize = 13f
-        setPadding(0,dp(8),0,0)
-    }
     panel.addView(tabs)
     panel.addView(rows)
-    panel.addView(note)
-    val help = mapOf(
-        "隐私" to "严格跟踪保护始终开启。第三方 Cookie 默认按网站隔离，完全阻止可能影响登录。",
-        "网页" to "禁用 JavaScript 可能导致部分网站无法使用。",
-        "权限" to "默认每次询问。拒绝选项对新请求生效，不会授予任何权限。"
-    )
-    for (group in help.keys) {
+    for (group in Option.entries.map { it.group }.distinct()) {
         tabs.addView(Chip(this).apply {
             id = View.generateViewId()
             text = group
@@ -64,7 +52,6 @@ fun Activity.settingsSheet(initial: Set<Option>, temporary: Boolean, save: (Set<
             isCheckedIconVisible = false
             setOnCheckedChangeListener { _, checked ->
                 if (checked) {
-                    note.text = help[group]
                     rows.removeAllViews()
                     for (option in Option.entries.filter { it.group == group }) {
                         rows.addView(MaterialSwitch(this@settingsSheet).apply {
@@ -82,6 +69,6 @@ fun Activity.settingsSheet(initial: Set<Option>, temporary: Boolean, save: (Set<
     }
     tabs.check(tabs.getChildAt(if (temporary) 1 else 0).id)
     sheet(if (temporary) "当前环境设置" else "浏览设置",
-        if (temporary) "仅本次有效。更改网页或网络设置会刷新当前页。" else "作为新建环境的默认设置保存在本机。",
+        if (temporary) "仅当前环境有效" else "新建环境的默认设置",
         "应用", "取消", panel) { if (it && initial != selection) save(selection) }
 }
