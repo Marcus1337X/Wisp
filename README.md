@@ -19,7 +19,13 @@
 - `fixtures/probe.html` 是网页实测探针，仅供测试。
 - `.github/workflows/geckoview-acceptance.yml` 在 GitHub Actions 启动一台 Android 模拟器并检查用例覆盖。
 
-本包是开发任务和测试起点。尚未包含 Android 工程、Gradle Wrapper、测试服务器或 Kotlin 测试实现，工作流要在这些文件就绪后运行。若 Codex 没有仓库写入或 Actions 权限，须准确说明缺少的权限，不得声称已执行。
+## 工程与验证
+
+使用 JDK 17 和 Gradle Wrapper。应用支持 Android 9 及以上的 arm64-v8a、x86_64 设备。地区状态可打开语言选择和第三方查询开关。网页使用无痕会话，销毁或异常退出后执行清理。网站仍可能通过出口、账号或行为关联访问。
+
+运行 `./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease` 构建。验收工作流用 API 35 运行 `:app:connectedDebugAndroidTest`，实际结果和逐组观测见 [Actions](https://github.com/Marcus1337X/Wisp/actions/workflows/geckoview-acceptance.yml)。配置值与网页观测值可能不同，Gecko 以每 CSS 像素 60 个内部单位进行布局。工作流保留原始验收容差。
+
+`tools/sign.sh` 使用本地受保护的 Wisp 密钥，签名前后核对 `tools/certificate.sha256`。首版使用 `tools/verify_candidate.py` 将公开签名块和 ZIP 目录交给手动验收工作流。运行器从相应构建制品还原 APK，核对整包哈希、签名、包名、版本和 ABI，再在全新模拟器检查首页、网页加载和环境销毁。
 
 ## 交付约定
 

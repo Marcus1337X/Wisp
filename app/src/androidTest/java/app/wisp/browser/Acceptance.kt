@@ -283,6 +283,7 @@ class Acceptance {
             val dark = index%2 == 0
             start("profile" to "720x1600_300","scale" to scale,"dark" to dark)
             val first = probe().getJSONObject("first")
+            assertEquals("D01 at font scale $scale", 1.875, first.getDouble("dpr"), .01)
             colors.add(first.getBoolean("dark"))
             widths.add(first.getDouble("textWidth"))
             refresh()

@@ -2,6 +2,7 @@ package app.wisp.browser
 
 import android.os.*
 import org.mozilla.geckoview.*
+import java.io.File
 import java.util.UUID
 
 const val COOKIES = ContentBlocking.CookieBehavior.ACCEPT_FIRST_PARTY_AND_ISOLATE_OTHERS
@@ -45,7 +46,12 @@ object Browser {
             .cookieBehaviorPrivateMode(COOKIES)
             .queryParameterStrippingPrivateBrowsingEnabled(true)
         Hooks.protection(options, protection)
+        // Gecko 162 defaults to full-page zoom (1). Use text-only zoom (2) so
+        // fontSizeFactor changes layout without changing screen size or DPR.
+        val config = File(a.noBackupFilesDir, "text-zoom.yaml")
+        config.writeText("prefs:\n  browser.display.os-zoom-behavior: 2\n")
         val settings = GeckoRuntimeSettings.Builder()
+            .configFilePath(config.absolutePath)
             .contentBlocking(protection.build())
             .locales(options.getStringArray("languages"))
             .loginAutofillEnabled(false).remoteDebuggingEnabled(false).consoleOutput(false)
