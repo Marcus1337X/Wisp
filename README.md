@@ -23,9 +23,15 @@
 
 使用 JDK 17 和 Gradle Wrapper。应用支持 Android 9 及以上的 arm64-v8a、x86_64 设备。地区状态可打开语言选择和第三方查询开关。网页使用无痕会话，销毁或异常退出后执行清理。网站仍可能通过出口、账号或行为关联访问。
 
+### 出口时区
+
+新建环境时，Wisp 把地区服务返回并经 Android 校验的 IANA 时区作为 `TZ` 传给 Gecko 浏览进程和内容进程，不修改手机系统设置。网页按时区规则计算夏令时。查询关闭、超时或结果无效时沿用系统时区。环境存续期间保持创建时的选择，切换网络出口后需新建环境。网站主动指定的时区和账号设置仍由网站决定。
+
+该功能依赖锁定版本的 [GeckoThread](https://github.com/mozilla-firefox/firefox/blob/release/mobile/android/geckoview/src/main/java/org/mozilla/gecko/GeckoThread.java) 和 [SpiderMonkey 的 Android 时区处理](https://github.com/mozilla-firefox/firefox/blob/release/js/src/vm/DateTime.cpp)。升级引擎时须用 M04 复核网页 `Intl` 与冬夏两季的 `Date` 偏移。
+
 运行 `./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease` 构建。验收工作流用 API 35 运行 `:app:connectedDebugAndroidTest`，实际结果和逐组观测见 [Actions](https://github.com/Marcus1337X/Wisp/actions/workflows/geckoview-acceptance.yml)。配置值与网页观测值可能不同，Gecko 以每 CSS 像素 60 个内部单位进行布局。工作流保留原始验收容差。
 
-`tools/sign.sh` 使用本地受保护的 Wisp 密钥，签名前后核对 `tools/certificate.sha256`。首版使用 `tools/verify_candidate.py` 将公开签名块和 ZIP 目录交给手动验收工作流。运行器从相应构建制品还原 APK，核对整包哈希、签名、包名、版本和 ABI，再在全新模拟器检查首页、网页加载和环境销毁。
+`tools/sign.sh` 使用本地受保护的 Wisp 密钥，签名前后核对 `tools/certificate.sha256`。覆盖验证使用 `python3 tools/verify_candidate.py 旧运行ID 旧未签名包 旧交付包 新运行ID 新未签名包 新签名包`。手动工作流根据公开签名块和 ZIP 目录，从对应的两份构建制品还原 APK，核对整包哈希、固定签名、包名、版本和 ABI。在全新模拟器先安装旧包，再覆盖安装新版，检查首次安装时间保持一致，两个版本都能创建环境、加载网页并销毁。
 
 ## 交付约定
 

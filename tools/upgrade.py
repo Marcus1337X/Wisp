@@ -1,5 +1,6 @@
-"""Exercise the ordinary launcher on a fresh emulator with the locally signed APK."""
+"""Verify that the signed candidate upgrades the previously delivered APK in place."""
 import http.server
+from pathlib import Path
 import re
 import subprocess
 import threading
@@ -15,13 +16,15 @@ def adb(*args):
     return result.stdout
 
 
-def tap(text):
+def tap(text, click=True):
     deadline = time.monotonic() + 30
     while time.monotonic() < deadline:
         adb('shell', 'uiautomator', 'dump', '/sdcard/window.xml')
         xml = adb('exec-out', 'cat', '/sdcard/window.xml')
         for node in ET.fromstring(xml).iter('node'):
             if text in (node.get('text'), node.get('content-desc')) and node.get('enabled') == 'true':
+                if not click:
+                    return
                 x, y, right, bottom = map(int, re.findall(r'\d+', node.get('bounds')))
                 adb('shell', 'input', 'tap', str((x + right)//2), str((y + bottom)//2))
                 return
@@ -43,23 +46,34 @@ class Page(http.server.BaseHTTPRequestHandler):
 
 package = 'app.wisp.browser'
 assert 'package:' + package not in adb('shell', 'pm', 'list', 'packages', package).splitlines()
-install = adb('install', 'Wisp.apk')
-print(install)
-assert 'Success' in install
-print(adb('shell', 'am', 'start', '-W', '-a', 'android.intent.action.MAIN',
-          '-c', 'android.intent.category.LAUNCHER', '-n', package + '/.MainActivity'))
-print(adb('shell', 'dumpsys', 'package', package, '|', 'grep', '-E', "'versionCode=|firstInstallTime='"))
-tap('新建环境')
-tap('地址栏')
+versions = [int(re.search(r"versionCode='(\d+)'", Path(d, 'badging').read_text()).group(1))
+            for d in ('previous', 'candidate')]
+assert versions[1] > versions[0]
 with http.server.HTTPServer(('127.0.0.1', 0), Page) as server:
     threading.Thread(target=server.serve_forever, daemon=True).start()
     adb('reverse', 'tcp:8800', f'tcp:{server.server_port}')
-    adb('shell', 'input', 'text', 'http://127.0.0.1:8800/')
-    adb('shell', 'input', 'keyevent', 'ENTER')
-    assert loaded.wait(30), 'No JavaScript callback from release build'
-tap('销毁')
-tap('确认销毁')
-tap('新建环境')
-tap('销毁')
-tap('确认销毁')
-print('First installation and browser lifecycle verified')
+    for index, args in enumerate([['previous/Wisp.apk'], ['-r', 'candidate/Wisp.apk']]):
+        install = adb('install', *args)
+        print(install)
+        assert 'Success' in install
+        print(adb('shell', 'am', 'start', '-W', '-a', 'android.intent.action.MAIN',
+                  '-c', 'android.intent.category.LAUNCHER', '-n', package + '/.MainActivity'))
+        dump = adb('shell', 'dumpsys', 'package', package)
+        version = int(re.search(r'versionCode=(\d+)', dump).group(1))
+        installed = re.search(r'firstInstallTime=(.+)', dump).group(1)
+        print(f'versionCode={version} firstInstallTime={installed}')
+        assert version == versions[index]
+        if index == 0:
+            first = installed
+        else:
+            assert installed == first
+        tap('新建环境')
+        tap('地址栏')
+        loaded.clear()
+        adb('shell', 'input', 'text', 'http://127.0.0.1:8800/')
+        adb('shell', 'input', 'keyevent', 'ENTER')
+        assert loaded.wait(30), 'No JavaScript callback from release build'
+        tap('销毁')
+        tap('确认销毁')
+        tap('新建环境', click=False)
+print('Upgrade and both browser lifecycles verified')

@@ -1,16 +1,13 @@
-name: Wisp first release verification
+name: Wisp upgrade verification
 on:
   workflow_dispatch:
     inputs:
-      run:
-        description: Acceptance run containing the unsigned build
-        required: true
-      trailer:
-        description: Base64 public signing block and ZIP directory
-        required: true
-      digest:
-        description: Local SHA-256 of the signed candidate
-        required: true
+      old_run: {description: Previous acceptance run, required: true}
+      old_trailer: {description: Previous public signing block and ZIP directory, required: true}
+      old_digest: {description: Previous delivered APK SHA-256, required: true}
+      run: {description: Candidate acceptance run, required: true}
+      trailer: {description: Candidate public signing block and ZIP directory, required: true}
+      digest: {description: Candidate APK SHA-256, required: true}
 permissions:
   contents: read
   actions: read
@@ -26,32 +23,44 @@ jobs:
       - uses: actions/download-artifact@v7
         with:
           name: unsigned-release
+          path: previous
+          run-id: ${{ inputs.old_run }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v7
+        with:
+          name: unsigned-release
+          path: candidate
           run-id: ${{ inputs.run }}
           github-token: ${{ github.token }}
-      - name: Verify byte-for-byte identity with locally signed candidate
+      - name: Verify both locally signed APKs before installation
         env:
+          OLD_TRAILER: ${{ inputs.old_trailer }}
+          OLD_DIGEST: ${{ inputs.old_digest }}
           TRAILER: ${{ inputs.trailer }}
           DIGEST: ${{ inputs.digest }}
         run: |
-          [[ "$DIGEST" =~ ^[0-9a-f]{64}$ ]]
           python3 - <<'PY'
-          import base64, os, zipfile
-          name = "app-release-unsigned.apk"
-          offset = zipfile.ZipFile(name).start_dir
-          os.rename(name, "Wisp.apk")
-          with open("Wisp.apk", "r+b") as apk:
-              apk.seek(offset)
-              apk.write(base64.b64decode(os.environ["TRAILER"], validate=True))
-              apk.truncate()
+          import base64, hashlib, os, pathlib, zipfile, zlib
+          for directory, prefix in [('previous', 'OLD_'), ('candidate', '')]:
+              source = pathlib.Path(directory) / 'app-release-unsigned.apk'
+              offset = zipfile.ZipFile(source).start_dir
+              target = source.rename(source.with_name('Wisp.apk'))
+              with target.open('r+b') as apk:
+                  apk.seek(offset)
+                  apk.write(zlib.decompress(base64.b64decode(os.environ[prefix+'TRAILER'], validate=True)))
+                  apk.truncate()
+                  apk.seek(0)
+                  assert hashlib.file_digest(apk, 'sha256').hexdigest() == os.environ[prefix+'DIGEST']
           PY
-          echo "$DIGEST  Wisp.apk" | sha256sum -c -
           export PATH="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1):$PATH"
-          apksigner verify --print-certs Wisp.apk | tee certificate
-          grep -F "certificate SHA-256 digest: $(cat tools/certificate.sha256)" certificate
-          aapt dump badging Wisp.apk > badging
-          grep "^package: name='app.wisp.browser' versionCode='1'" badging
-          grep "^native-code: .*'arm64-v8a'.*'x86_64'" badging
-          ! grep 'application-debuggable' badging
+          for dir in previous candidate; do
+            apksigner verify --print-certs "$dir/Wisp.apk" | tee "$dir/certificate"
+            grep -F "certificate SHA-256 digest: $(cat tools/certificate.sha256)" "$dir/certificate"
+            aapt dump badging "$dir/Wisp.apk" > "$dir/badging"
+            grep "^package: name='app.wisp.browser'" "$dir/badging"
+            grep "^native-code: .*'arm64-v8a'.*'x86_64'" "$dir/badging"
+            if grep -q 'application-debuggable' "$dir/badging"; then exit 1; fi
+          done
           sudo chmod 666 /dev/kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -60,4 +69,4 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          script: python3 tools/first_install.py || (adb logcat -d -s AndroidRuntime:E GeckoCrashHandler:E; exit 1)
+          script: python3 tools/upgrade.py || (adb logcat -d -s AndroidRuntime:E GeckoCrashHandler:E; exit 1)
