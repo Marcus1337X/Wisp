@@ -1,0 +1,26 @@
+name: Wisp release build
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Build release and run unit tests
+        run: sh gradlew --no-daemon :app:testReleaseUnitTest :app:assembleRelease
+      - uses: actions/upload-artifact@v7
+        with:
+          name: unsigned-release
+          path: app/build/outputs/apk/release/*-unsigned.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 2
