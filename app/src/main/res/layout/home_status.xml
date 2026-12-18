@@ -1,0 +1,8 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="vertical" android:gravity="center_horizontal" android:background="@color/mist">
+    <TextView android:id="@+id/pending" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:text="上次清理未完成，创建时重试" android:textColor="@color/danger" android:visibility="gone"/>
+    <TextView android:id="@+id/disclosure" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_marginBottom="12dp" android:textSize="12sp" android:textColor="@color/muted"/>
+</LinearLayout>

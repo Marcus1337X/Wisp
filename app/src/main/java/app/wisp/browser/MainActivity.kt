@@ -11,7 +11,6 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import java.io.File
-import kotlin.concurrent.thread
 
 val Context.marker get() = File(noBackupFilesDir, "pending")
 fun Context.dp(value: Int) = (value * resources.displayMetrics.density).toInt()
@@ -35,33 +34,34 @@ fun Activity.screen(keyboard: (Boolean) -> Unit = {}): LinearLayout {
     return layout
 }
 
-private const val OPEN_INPUT = 1
-
 class MainActivity : Activity() {
     private lateinit var search: EditText
-    private lateinit var create: Button
-    private lateinit var status: Button
     private val defaults by lazy { getSharedPreferences("preferences", MODE_PRIVATE) }
-    private fun options() = Option.entries.filter { defaults.getBoolean(it.name, false) }.toSet()
-    private var query = true
-    private var manual: String? = null
+    var resumed = false
+        private set
+    private var selectingForSearch = false
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         val root = screen { keyboard ->
-            findViewById<View>(R.id.home_shortcuts).visibility = if (keyboard) View.GONE else View.VISIBLE
+            val shortcuts = findViewById<View>(R.id.home_shortcuts)
+            shortcuts.visibility = if (keyboard) View.GONE else View.VISIBLE
         }
         root.gravity = Gravity.CENTER_HORIZONTAL
-        val width = minOf(resources.displayMetrics.widthPixels, dp(480))
+        root.setBackgroundColor(getColor(R.color.bar))
         root.addView(layoutInflater.inflate(R.layout.start, root, false), LinearLayout.LayoutParams(-1,0,1f))
-        root.addView(layoutInflater.inflate(R.layout.home_actions, root, false), width, -2)
+        root.addView(layoutInflater.inflate(R.layout.home_status, root, false))
+        root.addView(layoutInflater.inflate(R.layout.home_actions, root, false))
         search = findViewById(R.id.home_query)
         fun submit() {
             val text = search.text.toString().trim()
-            if (text.isNotEmpty()) launch(text) else {
+            if (text.isEmpty()) {
                 search.requestFocus()
                 getSystemService(InputMethodManager::class.java).showSoftInput(search, 0)
+                return
             }
+            val selected = Environments.selected
+            if (selected == null) manage(true) else Environments.activate(selected, text)
         }
         search.setOnEditorActionListener { _, action, key ->
             if (action == EditorInfo.IME_ACTION_GO || action == EditorInfo.IME_ACTION_SEARCH ||
@@ -71,125 +71,80 @@ class MainActivity : Activity() {
             } else false
         }
         findViewById<View>(R.id.home_go).setOnClickListener { submit() }
-        create = findViewById(R.id.create)
-        create.setOnClickListener { launch() }
-        status = findViewById(R.id.region)
-        status.setOnClickListener {
-            startActivityForResult(Intent(this, EnvironmentActivity::class.java), MANAGE_ENVIRONMENT)
-        }
-        query = defaults.getBoolean("query", true)
-        manual = defaults.getString("manual", null)
+        findViewById<View>(R.id.create).setOnClickListener { Environments.create(this, true) }
+        findViewById<View>(R.id.region).setOnClickListener { manage(false) }
         findViewById<View>(R.id.defaults).setOnClickListener {
-            settingsSheet(options(), false) { selected ->
+            val current = Option.entries.filter { defaults.getBoolean(it.name, false) }.toSet()
+            settingsSheet(current) { selected ->
                 val edit = defaults.edit()
                 for (option in Option.entries) edit.putBoolean(option.name, option in selected)
                 edit.apply()
+                protect()
             }
         }
-        owner = this
+        Environments.home = this
         render()
+    }
+
+    private fun protect() {
+        val flag = WindowManager.LayoutParams.FLAG_SECURE
+        if (defaults.getBoolean(Option.SECURE.name, false)) window.addFlags(flag) else window.clearFlags(flag)
+    }
+
+    private fun manage(forSearch: Boolean) {
+        selectingForSearch = forSearch
+        startActivityForResult(Intent(this, EnvironmentActivity::class.java), 20)
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == MANAGE_ENVIRONMENT) {
-            query = defaults.getBoolean("query", true)
-            manual = defaults.getString("manual", null)
-            render()
-            if (resultCode == RESULT_OK) launch()
-        }
+        if (requestCode != 20) return
+        val query = if (selectingForSearch) search.text.toString().trim().ifBlank { null } else null
+        selectingForSearch = false
+        if (resultCode != RESULT_OK) return
+        val number = data?.getIntExtra("number", 0) ?: return
+        Environments.entries.firstOrNull { it.number == number }?.let { Environments.activate(it, query) }
     }
 
-    private fun render() {
-        create.isEnabled = !busy
-        status.isEnabled = !busy
-        findViewById<View>(R.id.defaults).isEnabled = !busy
-        search.isEnabled = !busy
-        findViewById<View>(R.id.home_go).isEnabled = !busy
-        findViewById<TextView>(R.id.disclosure).apply {
-            visibility = if (query || busy) View.VISIBLE else View.GONE
-            text = if (busy) "正在创建…" else "地区查询会向 ipwho.is 显示出口 IP"
-        }
-        findViewById<TextView>(R.id.pending).visibility =
-            if (!busy && marker.exists()) View.VISIBLE else View.GONE
-    }
-
-    private fun launch(input: String? = null) {
-        if (busy) return
-        getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(search.windowToken, 0)
-        search.text.clear()
-        search.clearFocus()
-        busy = true
+    override fun onResume() {
+        super.onResume()
+        resumed = true
+        protect()
         render()
-        val data = Hooks.options()
-        data.putString("input", input)
-        for (option in options()) data.putBoolean(option.name, true)
-        val endpoint = data.getString("endpoint") ?: REGION_ENDPOINT
-        val oneClick = defaults.getBoolean("oneClick", false)
-        val lookup = query && !data.getBoolean("offline")
-        thread {
-            val result = if (lookup) lookupRegion(endpoint) else null
-            if (oneClick && (result == null || result.country !in oneClickLanguages)) {
-                val message = if (result == null) "未能确认出口地区，请检查网络后重试。" else UNSUPPORTED_REGION
-                runOnUiThread {
-                    busy = false
-                    owner?.apply {
-                        render()
-                        sheet("无法匹配出口语言", message, "环境管理", "取消") {
-                            if (it) status.performClick()
-                        }
-                    }
-                }
-                return@thread
-            }
-            data.putString("country", result?.country)
-            data.putString("zone", result?.zone)
-            data.putStringArray("languages", locales(result, data.getString("language") ?: manual))
-            runOnUiThread {
-                val connection = object : ServiceConnection {
-                    override fun onServiceConnected(name: ComponentName, binder: IBinder) {
-                        if (remote != null) return
-                        remote = Messenger(binder)
-                        // Pass the query once through Binder, never in an Activity intent.
-                        val text = data.getString("input")
-                        data.remove("input")
-                        if (text != null) remote!!.send(Message.obtain().apply {
-                            what = OPEN_INPUT
-                            this.data = Bundle().apply { putString("text", text) }
-                        })
-                        owner?.startActivity(Intent(owner, BrowserActivity::class.java).putExtras(data))
-                    }
-                    override fun onServiceDisconnected(name: ComponentName) {
-                        applicationContext.unbindService(this)
-                        remote = null
-                        busy = false
-                        owner?.render()
-                    }
-                }
-                applicationContext.bindService(Intent(this, BrowserService::class.java), connection, BIND_AUTO_CREATE)
-            }
+        Environments.present()
+    }
+
+    override fun onPause() {
+        resumed = false
+        super.onPause()
+    }
+
+    fun render() {
+        val current = Environments.selected
+        for (id in listOf(R.id.create, R.id.region, R.id.defaults, R.id.home_go, R.id.home_query)) {
+            val control = findViewById<View>(id)
+            control.isEnabled = !Environments.busy
         }
+        val notice = findViewById<TextView>(R.id.disclosure)
+        val pending = findViewById<View>(R.id.pending)
+        notice.text = Environments.busyText ?: current?.let { "环境 ${it.label}  ·  ${it.region.country}" }
+            ?: "新建时 ipwho.is 会看到出口 IP"
+        pending.visibility = if (!Environments.busy && remote == null && marker.exists()) View.VISIBLE else View.GONE
+    }
+
+    fun openBrowser(env: Environment, submitted: Boolean) {
+        getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(search.windowToken, 0)
+        if (submitted) search.text.clear()
+        search.clearFocus()
+        startActivity(Intent(this, BrowserActivity::class.java).putExtras(env.options))
     }
 
     override fun onDestroy() {
-        if (owner == this) owner = null
+        if (Environments.home === this) Environments.home = null
         super.onDestroy()
     }
 
     companion object {
-        private var owner: MainActivity? = null
-        private var busy = false
-        var remote: Messenger? = null
-            private set
+        val remote get() = Environments.remote
     }
-}
-
-class BrowserService : Service() {
-    override fun onBind(intent: Intent) = Messenger(Handler(mainLooper) {
-        if (it.what == OPEN_INPUT) {
-            Browser.pendingInput = it.data.getString("text")
-            Browser.activity?.openPending()
-        } else Hooks.receive(it)
-        true
-    }).binder
 }

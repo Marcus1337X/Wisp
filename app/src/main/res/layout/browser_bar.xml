@@ -1,9 +1,7 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content"
-    android:gravity="end" android:background="@color/bar" android:paddingHorizontal="12dp"
-    android:paddingTop="8dp" android:paddingBottom="6dp">
-    <LinearLayout android:layout_width="match_parent" android:layout_height="48dp">
-    <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="48dp"
+    style="@style/BottomToolbar">
+    <LinearLayout style="@style/AddressRow">
+    <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
         android:gravity="center_vertical" android:background="@drawable/address_field"
         android:paddingStart="15dp">
         <ImageView android:layout_width="20dp" android:layout_height="20dp"
@@ -16,25 +14,20 @@
             android:importantForAutofill="noExcludeDescendants" android:saveEnabled="false"
             android:selectAllOnFocus="true" android:inputType="text|textNoSuggestions"
             android:imeOptions="actionGo|flagNoPersonalizedLearning" android:textDirection="ltr"/>
-        <ImageButton android:id="@+id/edit_action" style="@style/Tool"
-            android:src="@drawable/ic_content_paste" android:contentDescription="粘贴"/>
         <ImageButton android:id="@+id/go" style="@style/Tool" android:visibility="gone"
             android:tint="@color/pine" android:src="@drawable/ic_arrow_forward" android:contentDescription="访问"/>
     </LinearLayout>
-    <ImageButton android:id="@+id/refresh" style="@style/Tool" android:layout_marginStart="4dp"
-        android:src="@drawable/ic_refresh" android:contentDescription="刷新"/>
+    <ImageButton android:id="@+id/history" style="@style/Tool" android:layout_marginStart="4dp"
+        android:src="@drawable/ic_history" android:contentDescription="历史记录"/>
     </LinearLayout>
-    <LinearLayout android:id="@+id/controls" android:layout_width="match_parent" android:layout_height="52dp"
-        android:gravity="center_vertical" android:paddingTop="4dp">
+    <LinearLayout android:id="@+id/controls" style="@style/ActionRow">
+        <ImageButton android:id="@+id/home" style="@style/Tool.Navigation"
+            android:src="@drawable/ic_home" android:contentDescription="退回主界面"/>
         <ImageButton android:id="@+id/previous" style="@style/Tool.Navigation"
             android:src="@drawable/ic_arrow_back" android:contentDescription="后退"/>
+        <ImageButton android:id="@+id/refresh" style="@style/Tool.Navigation"
+            android:src="@drawable/ic_refresh" android:contentDescription="刷新"/>
         <ImageButton android:id="@+id/next" style="@style/Tool.Navigation"
             android:src="@drawable/ic_arrow_forward" android:contentDescription="前进"/>
-        <ImageButton android:id="@+id/history" style="@style/Tool.Navigation"
-            android:src="@drawable/ic_history" android:contentDescription="历史记录"/>
-        <ImageButton android:id="@+id/details" style="@style/Tool.Navigation"
-            android:src="@drawable/ic_verified_user" android:contentDescription="环境管理"/>
-        <ImageButton android:id="@+id/settings" style="@style/Tool.Navigation"
-            android:src="@drawable/ic_settings" android:contentDescription="当前环境设置"/>
     </LinearLayout>
 </LinearLayout>

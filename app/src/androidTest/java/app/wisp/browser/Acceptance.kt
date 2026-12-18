@@ -63,7 +63,7 @@ class Acceptance {
                             "JP" -> "Asia/Tokyo"
                             else -> ZoneId.systemDefault().id
                         }
-                        response.setBody("""{"success":true,"country_code":"${if(key=="same" || key=="slow") "US" else key}","timezone":{"id":"$zone"}}""")
+                        response.setBody("""{"success":true,"ip":"192.0.2.1","country_code":"${if(key=="same" || key=="slow") "US" else key}","timezone":{"id":"$zone"}}""")
                     }
                     "/storage-worker.js" -> MockResponse().setHeader("Content-Type","application/javascript")
                         .setBody(storageRoute(path)!!)
@@ -142,7 +142,7 @@ class Acceptance {
     fun start(vararg options: Pair<String,Any>) {
         home()
         Hooks.next = Bundle().apply {
-            putBoolean("offline", options.none { it.first == "endpoint" })
+            putString("endpoint", "$base/region?same")
             for ((k,v) in options) when (v) {
                 is String -> putString(k,v)
                 is Boolean -> putBoolean(k,v)
@@ -153,19 +153,25 @@ class Acceptance {
         val center = button.visibleCenter
         button.click()
         if (test.methodName in listOf("M01","M02")) device.click(center.x,center.y)
-        await("创建浏览环境") { element("地址栏")?.isEnabled == true && element("环境管理") != null }
+        await("创建浏览环境") { element("地址栏")?.isEnabled == true && element("退回主界面") != null }
         record("start " + info())
     }
 
     fun destroy() {
         if (MainActivity.remote == null) return
         if (test.methodName == "M02") {
+            click("退回主界面")
             click("环境管理")
-            click("销毁当前环境")
-            val button = device.wait(Until.findObject(By.text("确认销毁")), 5000)!!
-            val p = button.visibleCenter
-            button.click()
-            device.click(p.x,p.y)
+            val row = device.wait(Until.findObject(By.descStartsWith("查看环境 ")), 5000)!!
+            val y = row.visibleCenter.y
+            device.swipe(row.visibleCenter.x, y, device.displayWidth / 4, y, 16)
+            val remove = device.wait(Until.findObject(By.descStartsWith("删除环境 ")), 5000)!!
+            remove.click()
+            val confirm = device.wait(Until.findObject(By.descStartsWith("确认删除环境 ")), 5000)!!
+            assertNotNull(MainActivity.remote)
+            confirm.click()
+            await("环境已移除") { MainActivity.remote == null && !device.hasObject(By.descStartsWith("查看环境 ")) }
+            device.pressBack()
         } else command("destroy")
         home()
         assertFalse("清理标记应移除", dirty())
@@ -261,7 +267,16 @@ class Acceptance {
     @Test fun M04() {
         val phone = ZoneId.systemDefault()
         val errors = mutableListOf<String>()
-        for (key in listOf("US","JP","invalid","slow","same","HK","ID","PH")) {
+        for (key in listOf("invalid", "slow", "FR")) {
+            home()
+            Hooks.next = Bundle().apply { putString("endpoint", "$base/region?$key") }
+            click("新建环境")
+            val reason = if (key == "FR") UNSUPPORTED_REGION else "出口 IP 查询失败，请重试"
+            await("无效或不支持的出口必须阻止创建") { element(reason) != null }
+            assertNull(MainActivity.remote)
+            click("关闭")
+        }
+        for (key in listOf("US","JP","same","HK","ID","PH")) {
             start("endpoint" to "$base/region?$key")
             val data = probe()
             val first = data.getJSONObject("first")
@@ -271,7 +286,7 @@ class Acceptance {
                 "HK" -> "zh-HK"
                 "ID" -> "id-ID"
                 "PH" -> "fil-PH"
-                else -> android.os.LocaleList.getDefault()[0].toLanguageTag()
+                else -> error(key)
             }
             val label = info().getString("region")
             for (actual in listOf(first.getString("language"),first.getJSONArray("languages").getString(0),
@@ -281,12 +296,11 @@ class Acceptance {
                 "US" -> "America/Los_Angeles"
                 "JP" -> "Asia/Tokyo"
                 "same","HK","ID","PH" -> ZoneId.systemDefault().id
-                else -> null
+                else -> error(key)
             }
-            val target = zone?.let { ZoneId.of(it) } ?: phone
+            val target = ZoneId.of(zone)
             assertEquals("Android 系统时区不能改变", phone, ZoneId.systemDefault())
             assertTrue(label, label.contains(target.id))
-            if (zone == null) assertTrue(label, label.contains("回退"))
             for (sample in listOf(first, data.getJSONObject("second"))) {
                 val actual = ZoneId.of(sample.getString("zone"))
                 if (actual.normalized() != target.normalized())

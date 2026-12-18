@@ -8,7 +8,7 @@
     <uses-feature android:name="android.hardware.microphone" android:required="false"/>
     <application android:label="Wisp" android:allowBackup="false" android:icon="@drawable/wisp"
         android:theme="@style/Theme.Wisp">
-        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop">
+        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop" android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>

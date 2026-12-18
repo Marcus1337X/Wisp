@@ -2,169 +2,223 @@ package app.wisp.browser
 
 import android.app.Activity
 import android.content.Intent
+import android.graphics.Typeface
 import android.os.Bundle
-import android.provider.Settings
 import android.view.*
 import android.widget.*
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
-import com.google.android.material.chip.Chip
-import com.google.android.material.chip.ChipGroup
-import com.google.android.material.materialswitch.MaterialSwitch
-import java.util.Locale
-import kotlin.concurrent.thread
-
-const val MANAGE_ENVIRONMENT = 20
-const val EDIT_CURRENT = Activity.RESULT_FIRST_USER
+import kotlin.math.abs
 
 class EnvironmentActivity : Activity() {
-    private val active get() = intent.hasExtra("current")
-    private val defaults by lazy { getSharedPreferences("preferences", MODE_PRIVATE) }
-    private lateinit var summary: TextView
+    private lateinit var list: LinearLayout
+    private lateinit var create: MaterialButton
+    private var exposed: EnvironmentRow? = null
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        if (active && MainActivity.remote == null) return finish()
-        if (intent.getBooleanExtra("secure", false)) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        if (getSharedPreferences("preferences", MODE_PRIVATE).getBoolean(Option.SECURE.name, false))
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         val root = screen()
         val scroll = ScrollView(this)
-        val body = LinearLayout(this).apply {
+        list = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(22), dp(30), dp(22), dp(20))
+            setPadding(dp(16), dp(16), dp(16), 0)
         }
-        scroll.addView(body)
+        scroll.addView(list)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        fun label(value: String, size: Float, color: Int) = TextView(this).apply {
-            text = value
-            textSize = size
-            setTextColor(getColor(color))
-            setLineSpacing(dp(4).toFloat(), 1f)
+        create = MaterialButton(this).apply {
+            text = "新建环境"
+            setIconResource(R.drawable.ic_add)
+            iconGravity = MaterialButton.ICON_GRAVITY_TEXT_START
+            setOnClickListener { Environments.create(this@EnvironmentActivity, false) }
         }
-        body.addView(label("环境管理", 30f, R.color.ink))
-        val card = MaterialCardView(this).apply {
-            radius = dp(26).toFloat()
-            cardElevation = 0f
-            strokeWidth = 0
-            setCardBackgroundColor(getColor(R.color.mint))
+        root.addView(create, LinearLayout.LayoutParams(-1, dp(60)).apply { setMargins(dp(16), dp(8), dp(16), dp(16)) })
+        Environments.manager = this
+        render()
+    }
+
+    fun render() {
+        exposed = null
+        list.removeAllViews()
+        val enabled = !Environments.busy
+        create.isEnabled = enabled
+        create.text = Environments.busyText ?: "新建环境"
+        for (entry in Environments.entries) {
+            val row = EnvironmentRow(this, entry, enabled) { current ->
+                if (exposed !== current) exposed?.close()
+                exposed = current
+            }
+            list.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
         }
-        body.addView(card, LinearLayout.LayoutParams(-1,-2).apply { topMargin = dp(24) })
-        val status = LinearLayout(this).apply {
+    }
+
+    fun select(entry: Environment) {
+        setResult(RESULT_OK, Intent().putExtra("number", entry.number))
+        finish()
+    }
+
+    fun properties(entry: Environment) {
+        val profile = requireNotNull(entry.choice.profile)
+        val theme = if (entry.choice.dark) "深色" else "浅色"
+        val info = listOf(
+            "出口  ${entry.region.country}  ${entry.region.ip}",
+            "语言  ${oneClickLanguages.getValue(entry.region.country)}",
+            "时区  ${entry.region.zone}",
+            "显示  ${profile.width} × ${profile.height}  ·  ${profile.dpi} DPI",
+            "网页  $theme  ·  字号 ${entry.choice.scale}×"
+        )
+        sheet("环境 ${entry.label}", info.joinToString("\n"), "关闭") {}
+    }
+
+    override fun onPause() {
+        exposed?.close()
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        if (Environments.manager === this) Environments.manager = null
+        super.onDestroy()
+    }
+}
+
+/** Horizontal drag reveals the action. Drag distance never commits a deletion. */
+private class EnvironmentRow(
+    private val host: EnvironmentActivity,
+    private val entry: Environment,
+    private val interactive: Boolean,
+    private val expose: (EnvironmentRow) -> Unit
+) : FrameLayout(host) {
+    private val distance = host.dp(84)
+    private val threshold = ViewConfiguration.get(host).scaledTouchSlop
+    private val card = MaterialCardView(host)
+    private val trash = LinearLayout(host)
+    private val fill = android.graphics.drawable.ClipDrawable(
+        host.getDrawable(R.drawable.ic_delete_outline)!!.mutate().apply { setTint(host.getColor(R.color.danger)) },
+        Gravity.BOTTOM, android.graphics.drawable.ClipDrawable.VERTICAL)
+    private var startX = 0f
+    private var startY = 0f
+    private var offset = 0f
+    private var dragging = false
+    private var committed = false
+
+    init {
+        val selected = Environments.selected === entry
+        trash.apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(22),dp(22),dp(22),dp(22))
-        }
-        card.addView(status)
-        status.addView(label(when {
-            active -> "无痕环境使用中"
-            marker.exists() -> "上次清理未完成"
-            else -> "尚未创建环境"
-        }, 20f, R.color.on_mint).apply {
-            setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_verified_user,0,0,0)
-            compoundDrawableTintList = textColors
-            compoundDrawablePadding = dp(10)
-        })
-        summary = label("", 15f, R.color.on_mint)
-        summary.setPadding(0,dp(16),0,0)
-        status.addView(summary)
-        updateSummary()
-        if (!active) body.addView(label("地区查询会向 ipwho.is 显示出口 IP", 14f, R.color.muted).apply {
-            setPadding(0, dp(12), 0, 0)
-        })
-        val actions = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(22),0,dp(22),dp(20))
-        }
-        root.addView(actions, -1, -2)
-        fun action(title: String, primary: Boolean = false, click: (() -> Unit)? = null): MaterialButton {
-            val button = if (primary) MaterialButton(this) else
-                MaterialButton(this, null, com.google.android.material.R.attr.materialButtonTonalStyle)
-            button.text = title
-            if (click != null) button.setOnClickListener { click() }
-            actions.addView(button, -1, dp(56))
-            return button
-        }
-        if (active) {
-            action("日期与时间设置") { startActivity(Intent(Settings.ACTION_DATE_SETTINGS)) }
-            action("当前环境设置") { setResult(EDIT_CURRENT); finish() }
-            action("销毁当前环境") { setResult(RESULT_OK); finish() }
-            action("返回浏览", true) { finish() }
-        } else {
-            val manual = action("地区与语言") { preferences() }
-            val auto = action("按出口 IP 一键配置")
-            val create = action("新建环境", true) { setResult(RESULT_OK); finish() }
-            auto.setOnClickListener {
-                val controls = listOf(manual, auto, create)
-                controls.forEach { it.isEnabled = false }
-                auto.text = "正在识别出口地区…"
-                scroll.scrollTo(0, 0)
-                updateSummary()
-                thread {
-                    val result = lookupRegion()
-                    runOnUiThread {
-                        if (isFinishing || isDestroyed) return@runOnUiThread
-                        controls.forEach { it.isEnabled = true }
-                        auto.text = "按出口 IP 一键配置"
-                        if (result == null) {
-                            summary.append("\n\n查询失败，已保留原设置。")
-                        } else if (result.country !in oneClickLanguages) {
-                            summary.text = UNSUPPORTED_REGION
-                        } else {
-                            defaults.edit().putBoolean("query", true).putBoolean("oneClick", true)
-                                .remove("manual").apply()
-                            val country = Locale("", result.country).getDisplayCountry(Locale.SIMPLIFIED_CHINESE)
-                            val language = oneClickLanguages.getValue(result.country)
-                            val recovery = if (marker.exists()) "新建时将先重试清理。\n" else ""
-                            summary.text = "${recovery}$country (${result.country})\n网页语言 · $language\n网页时区 · ${result.zone}\n显示 · 随机"
-                        }
-                    }
+            gravity = Gravity.CENTER
+            visibility = INVISIBLE
+            contentDescription = "删除环境 ${entry.label}"
+            val base = host.getDrawable(R.drawable.ic_delete_outline)!!.mutate()
+            base.setTint(host.getColor(R.color.muted))
+            addView(ImageView(host).apply {
+                setImageDrawable(android.graphics.drawable.LayerDrawable(arrayOf(base, fill)))
+            }, host.dp(28), host.dp(28))
+            addView(label("删除", 13f, R.color.danger))
+            setOnClickListener {
+                if (committed || Environments.busy) return@setOnClickListener
+                performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                if (fill.level == 0) {
+                    fill.level = 5000
+                    contentDescription = "确认删除环境 ${entry.label}"
+                } else {
+                    committed = true
+                    fill.level = 10000
+                    postDelayed({ if (isAttachedToWindow) Environments.delete(entry) }, 160)
                 }
             }
-            action("返回首页") { finish() }
         }
-    }
-
-    private fun updateSummary() {
-        val query = defaults.getBoolean("query", true)
-        val language = if (defaults.getBoolean("oneClick", false)) "按出口 IP 一键配置"
-            else defaults.getString("manual", null) ?: if (query) "自动匹配" else "跟随系统"
-        val zone = if (query) "跟随出口地区" else "跟随手机"
-        val recovery = if (marker.exists()) "新建时将先重试清理。\n" else ""
-        summary.text = intent.getStringExtra("current") ?:
-            "${recovery}网页语言 · $language\n网页时区 · $zone\n显示 · 随机"
-    }
-
-    private fun preferences() {
-        val query = defaults.getBoolean("query", true)
-        val manual = defaults.getString("manual", null)
-        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val enabled = MaterialSwitch(this).apply {
-            text = "创建时查询出口地区"
-            isChecked = query
-            minHeight = dp(52)
-        }
-        panel.addView(enabled, -1, -2)
-        val chips = ChipGroup(this).apply { isSingleSelection = true; isSelectionRequired = true }
-        val options = listOf(null) + languages.values
-        val labels = listOf("自动", "英语（美）", "英语（英）", "日语", "德语", "法语")
-        options.forEachIndexed { index, tag ->
-            val choice = Chip(this).apply {
-                id = View.generateViewId()
-                text = labels[index]
-                isCheckable = true
-                this.tag = tag
+        addView(trash, LayoutParams(distance, -1, Gravity.RIGHT))
+        card.apply {
+            radius = host.dp(20).toFloat()
+            cardElevation = 0f
+            strokeWidth = if (selected) host.dp(1) else 0
+            strokeColor = host.getColor(R.color.pine)
+            setCardBackgroundColor(host.getColor(if (selected) R.color.mint else R.color.bar))
+            setOnClickListener {
+                if (translationX != 0f) close() else if (interactive && !Environments.busy) host.select(entry)
             }
-            chips.addView(choice)
-            if (tag == manual) chips.check(choice.id)
+            isEnabled = interactive
         }
-        panel.addView(chips)
-        sheet("地区与语言", "保存后退出一键配置。",
-            "确定", "取消", panel) { accepted ->
-            if (accepted) {
-                val selected = chips.findViewById<Chip>(chips.checkedChipId).tag as String?
-                defaults.edit().putBoolean("query", enabled.isChecked).putString("manual", selected)
-                    .remove("oneClick").apply()
-                updateSummary()
-            }
+        val body = LinearLayout(host).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(host.dp(18),host.dp(4),host.dp(6),host.dp(16))
         }
+        val top = LinearLayout(host).apply { gravity = Gravity.CENTER_VERTICAL }
+        top.addView(label(entry.label, 22f, R.color.ink).apply {
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        top.addView(ImageButton(host, null, 0, R.style.Tool).apply {
+            setImageResource(R.drawable.ic_info)
+            contentDescription = "查看环境 ${entry.label} 属性"
+            isEnabled = interactive
+            setOnClickListener { close(); host.properties(entry) }
+        }, host.dp(48), host.dp(48))
+        body.addView(top)
+        val bottom = LinearLayout(host).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0,0,host.dp(12),0)
+        }
+        bottom.addView(label(entry.region.country, 15f, R.color.pine).apply {
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(0,0,host.dp(12),0)
+        })
+        bottom.addView(label(entry.region.ip, 15f, R.color.ink), LinearLayout.LayoutParams(0,-2,1f))
+        body.addView(bottom)
+        card.addView(body)
+        addView(card, LayoutParams(-1,-2))
     }
 
+    private fun label(value: String, size: Float, color: Int) = TextView(host).apply {
+        text = value
+        textSize = size
+        setTextColor(host.getColor(color))
+    }
+
+    override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
+        if (!interactive || committed) return committed
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                expose(this)
+                card.animate().cancel()
+                startX = event.x
+                startY = event.y
+                offset = card.translationX
+                dragging = false
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val dx = event.x - startX
+                if (abs(dx) > threshold && abs(dx) > abs(event.y - startY) && (dx < 0 || offset < 0)) {
+                    parent.requestDisallowInterceptTouchEvent(true)
+                    trash.visibility = VISIBLE
+                    dragging = true
+                    return true
+                }
+            }
+        }
+        return false
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (!dragging) return committed
+        when (event.actionMasked) {
+            MotionEvent.ACTION_MOVE -> card.translationX =
+                (offset + event.x - startX).coerceIn(-distance.toFloat(), 0f)
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                dragging = false
+                if (event.actionMasked == MotionEvent.ACTION_UP && card.translationX < -distance * .4f)
+                    card.animate().translationX(-distance.toFloat()).setDuration(140).start()
+                else close()
+            }
+        }
+        return true
+    }
+
+    fun close() {
+        if (committed) return
+        card.animate().cancel()
+        fill.level = 0
+        trash.contentDescription = "删除环境 ${entry.label}"
+        card.animate().translationX(0f).setDuration(140).withEndAction { trash.visibility = INVISIBLE }.start()
+    }
 }

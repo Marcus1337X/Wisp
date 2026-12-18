@@ -1,10 +1,7 @@
 package app.wisp.browser
 
 import android.app.*
-import android.content.Intent
-import android.content.ClipboardManager
 import android.os.Bundle
-import androidx.core.widget.doAfterTextChanged
 import android.view.*
 import android.view.inputmethod.*
 import android.widget.*
@@ -29,6 +26,11 @@ class BrowserActivity : Activity(), NavigationDelegate, GeckoSession.ContentDele
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        // Android may try to recreate an Activity after its owning process died.
+        if (Browser.cleanupFailed == null) {
+            finish()
+            return
+        }
         val root = screen { visible ->
             controls.visibility = if (visible) View.GONE else View.VISIBLE
         }
@@ -51,8 +53,6 @@ class BrowserActivity : Activity(), NavigationDelegate, GeckoSession.ContentDele
         root.addView(toolbar)
         controls = findViewById(R.id.controls)
         address = findViewById(R.id.address)
-        val settings = findViewById<ImageButton>(R.id.settings)
-        settings.setOnClickListener { settingsSheet(Browser.preferences, true, Browser::configure) }
         findViewById<View>(R.id.history).setOnClickListener { showHistory(::visit) }
         address.setOnEditorActionListener { _, action, key ->
             if (action == EditorInfo.IME_ACTION_GO || action == EditorInfo.IME_ACTION_SEARCH || key?.keyCode == KeyEvent.KEYCODE_ENTER) {
@@ -60,29 +60,9 @@ class BrowserActivity : Activity(), NavigationDelegate, GeckoSession.ContentDele
                 true
             } else false
         }
-        val edit = findViewById<ImageButton>(R.id.edit_action)
         val go = findViewById<ImageButton>(R.id.go)
-        fun updateEditor() {
-            findViewById<View>(R.id.refresh).visibility = if (address.hasFocus()) View.GONE else View.VISIBLE
-            val clear = address.hasFocus() && address.text.isNotEmpty()
-            edit.contentDescription = if (clear) "清空输入" else "粘贴"
-            edit.setImageResource(if (clear) R.drawable.ic_close else R.drawable.ic_content_paste)
-            go.visibility = if (address.hasFocus()) View.VISIBLE else View.GONE
-        }
-        address.setOnFocusChangeListener { _, _ -> updateEditor() }
-        address.doAfterTextChanged { updateEditor() }
-        edit.setOnClickListener {
-            if (address.hasFocus() && address.text.isNotEmpty()) {
-                address.text.clear()
-            } else {
-                val clip = getSystemService(ClipboardManager::class.java).primaryClip
-                val text = clip?.getItemAt(0)?.text
-                if (!text.isNullOrBlank()) {
-                    address.requestFocus()
-                    address.setText(text.toString().trim())
-                    address.setSelection(address.length())
-                } else Toast.makeText(this,"剪贴板中没有文字",Toast.LENGTH_SHORT).show()
-            }
+        address.setOnFocusChangeListener { _, focused ->
+            go.visibility = if (focused) View.VISIBLE else View.GONE
         }
         go.setOnClickListener { submitAddress() }
         previous = findViewById(R.id.previous)
@@ -95,7 +75,7 @@ class BrowserActivity : Activity(), NavigationDelegate, GeckoSession.ContentDele
                 getSystemService(InputMethodManager::class.java).showSoftInput(address, 0)
             } else Browser.session.reload()
         }
-        findViewById<View>(R.id.details).setOnClickListener { details() }
+        findViewById<View>(R.id.home).setOnClickListener { finish() }
         Browser.attach(this)
         updateScreenProtection()
         if (Browser.choice.profile == null) Toast.makeText(this,"显示配置损坏，使用系统显示设置",Toast.LENGTH_LONG).show()
@@ -118,39 +98,16 @@ class BrowserActivity : Activity(), NavigationDelegate, GeckoSession.ContentDele
             if (address.hasFocus()) {
                 address.setText(Browser.url)
                 if (landing.visibility == View.VISIBLE) landing.requestFocus() else view.requestFocus()
-            } else if (Browser.back) Browser.session.goBack() else confirm()
+            } else if (Browser.back) Browser.session.goBack() else finish()
         }
-    }
-
-    private fun confirm() {
-        sheet("销毁当前环境？", "历史记录和网站数据将被清除。",
-            "确认销毁", "取消", destructive = true) { if (it) Browser.destroy() }
     }
 
     fun regionText(): String {
-        val zone = intent.getStringExtra("zone")
+        val zone = intent.getStringExtra("zone")!!
         val system = ZoneId.systemDefault().id
-        val country = intent.getStringExtra("country") ?: "地区查询回退"
+        val country = intent.getStringExtra("country")!!
         val language = intent.getStringArrayExtra("languages")!!.joinToString()
-        val source = if (zone == null) "系统" else "出口"
-        return "$country · $language\n网页时区（跟随$source）\n${zone ?: system}\n手机时区 · $system"
-    }
-
-    private fun details() {
-        val c = Browser.choice
-        val mode = if (c.dark) "深色" else "浅色"
-        val display = c.profile?.let { "${it.width} × ${it.height} · ${it.dpi} DPI" } ?: "系统显示"
-        val text = regionText() + "\n\n$display\n网页主题 · $mode  /  字号 ${c.scale}×\n当前历史 · ${Browser.history.size} 条"
-        startActivityForResult(Intent(this, EnvironmentActivity::class.java)
-            .putExtra("current", text).putExtra("secure", Option.SECURE in Browser.preferences), MANAGE_ENVIRONMENT)
-    }
-
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == MANAGE_ENVIRONMENT && !Browser.locked) when (resultCode) {
-            RESULT_OK -> confirm()
-            EDIT_CURRENT -> settingsSheet(Browser.preferences, true, Browser::configure)
-        }
+        return "$country · $language\n网页时区\n$zone\n手机时区 · $system"
     }
 
     fun render() {
@@ -167,6 +124,9 @@ class BrowserActivity : Activity(), NavigationDelegate, GeckoSession.ContentDele
             notice.visibility = View.GONE
             val session = Browser.session
             session.progressDelegate = object : GeckoSession.ProgressDelegate {
+                override fun onSessionStateChange(session: GeckoSession, sessionState: GeckoSession.SessionState) {
+                    Browser.state = sessionState
+                }
                 override fun onProgressChange(session: GeckoSession, value: Int) {
                     progress.progress = value
                     progress.visibility = if (value in 1..99) View.VISIBLE else View.GONE
@@ -184,6 +144,13 @@ class BrowserActivity : Activity(), NavigationDelegate, GeckoSession.ContentDele
             if (Browser.url.isNotEmpty()) landing.visibility = View.GONE
             onCanGoBack(session, Browser.back)
             onCanGoForward(session, Browser.forward)
+            val saved = Browser.restore
+            Browser.restore = null
+            if (saved != null) {
+                val state = if (saved.isNotEmpty()) GeckoSession.SessionState.fromString(saved) else null
+                if (state != null && state.isNotEmpty()) session.restoreState(state)
+                else if (Browser.url.isNotBlank()) visit(Browser.url)
+            }
             openPending()
         }
     }
@@ -194,7 +161,7 @@ class BrowserActivity : Activity(), NavigationDelegate, GeckoSession.ContentDele
             url.none { it.isWhitespace() || it == '\\' }
     }
 
-    fun openPending() {
+    private fun openPending() {
         if (!bound || Browser.locked) return
         val input = Browser.pendingInput ?: return
         Browser.pendingInput = null
@@ -261,7 +228,19 @@ class BrowserActivity : Activity(), NavigationDelegate, GeckoSession.ContentDele
 
     override fun onDestroy() {
         if (Browser.activity === this) {
-            if (Browser.open) view.releaseSession()
+            if (Browser.sessionOpen) {
+                view.releaseSession()
+                Browser.session.apply {
+                    navigationDelegate = null
+                    contentDelegate = null
+                    permissionDelegate = null
+                    progressDelegate = object : GeckoSession.ProgressDelegate {
+                        override fun onSessionStateChange(session: GeckoSession, sessionState: GeckoSession.SessionState) {
+                            Browser.state = sessionState
+                        }
+                    }
+                }
+            }
             Browser.activity = null
         }
         super.onDestroy()

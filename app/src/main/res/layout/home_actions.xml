@@ -1,14 +1,7 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="match_parent" android:layout_height="wrap_content"
-    android:gravity="center_horizontal" android:orientation="vertical"
-    android:focusableInTouchMode="true" android:paddingHorizontal="16dp" android:paddingBottom="12dp">
-    <TextView android:id="@+id/pending" android:layout_width="wrap_content" android:layout_height="wrap_content"
-        android:text="上次清理未完成，创建时重试" android:textColor="@color/danger" android:visibility="gone"/>
-    <TextView android:id="@+id/disclosure" android:layout_width="wrap_content" android:layout_height="wrap_content"
-        android:layout_marginBottom="12dp" android:textSize="12sp" android:textColor="@color/muted"/>
-    <LinearLayout android:layout_width="match_parent" android:layout_height="52dp"
-        android:gravity="center_vertical" android:background="@drawable/address_field" android:paddingStart="16dp">
+    style="@style/BottomToolbar" android:focusableInTouchMode="true">
+    <LinearLayout style="@style/AddressRow" android:background="@drawable/address_field" android:paddingStart="16dp">
         <ImageView android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/ic_search"
             android:tint="@color/muted" android:importantForAccessibility="no"/>
         <EditText android:id="@+id/home_query" android:layout_width="0dp" android:layout_weight="1"
@@ -17,16 +10,15 @@
             android:singleLine="true" android:hint="Google 搜索或输入网址"
             android:importantForAutofill="noExcludeDescendants" android:saveEnabled="false"
             android:inputType="text|textNoSuggestions" android:imeOptions="actionGo|flagNoPersonalizedLearning"/>
-        <ImageButton android:id="@+id/home_go" style="@style/Tool" android:contentDescription="访问"
-            android:tint="@color/pine" android:src="@drawable/ic_arrow_forward"/>
+        <ImageButton android:id="@+id/home_go" style="@style/Tool" android:contentDescription="Google 搜索"
+            android:tint="@null" android:src="@drawable/ic_chrome"/>
     </LinearLayout>
-    <LinearLayout android:id="@+id/home_shortcuts" android:layout_width="match_parent"
-        android:layout_height="wrap_content" android:layout_marginTop="8dp">
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/defaults" style="@style/HomeAction" android:text="浏览设置" app:icon="@drawable/ic_settings"/>
+    <LinearLayout android:id="@+id/home_shortcuts" style="@style/ActionRow">
         <com.google.android.material.button.MaterialButton
             android:id="@+id/region" style="@style/HomeAction" android:text="环境管理" app:icon="@drawable/ic_verified_user"/>
         <com.google.android.material.button.MaterialButton
             android:id="@+id/create" style="@style/HomeAction" android:text="新建环境" app:icon="@drawable/ic_add"/>
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/defaults" style="@style/HomeAction" android:text="浏览设置" app:icon="@drawable/ic_settings"/>
     </LinearLayout>
 </LinearLayout>

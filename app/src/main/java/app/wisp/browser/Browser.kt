@@ -3,7 +3,6 @@ package app.wisp.browser
 import android.os.*
 import org.mozilla.geckoview.*
 import java.io.File
-import java.util.UUID
 
 const val COOKIES = ContentBlocking.CookieBehavior.ACCEPT_FIRST_PARTY_AND_ISOLATE_OTHERS
 
@@ -16,7 +15,11 @@ object Browser {
     var recovered = false
     var locked = true
     var error = false
-    var open = false
+    var sessionOpen = false
+    var state: GeckoSession.SessionState? = null
+    var restore: String? = null
+    var cleanupFailed: (() -> Unit)? = null
+    private lateinit var marker: File
     var pendingInput: String? = null
     var url = ""
     var title = ""
@@ -33,17 +36,21 @@ object Browser {
 
     fun attach(a: BrowserActivity) {
         activity = a
+        val options = a.intent.extras!!
+        val selected = Option.entries.filter { options.getBoolean(it.name) }.toSet()
         if (::runtime.isInitialized) {
+            if (!locked && selected != preferences) configure(selected)
             a.render()
             return
         }
-        val options = a.intent.extras!!
-        preferences = Option.entries.filter { options.getBoolean(it.name) }.toSet()
-        val profiles = a.profiles()
-        choice = Hooks.choose(options, profiles)
-        id = Hooks.contextId(options) ?: UUID.randomUUID().toString()
-        recovery = a.marker.exists()
-        if (!recovery) check(a.marker.createNewFile())
+        preferences = selected
+        val dpi = options.getInt("dpi")
+        choice = Choice(Profile(options.getString("profileId")!!, options.getInt("width"),
+            options.getInt("height"), dpi, dpi / 160f), options.getBoolean("dark"), options.getFloat("scale"))
+        id = options.getString("contextId")!!
+        marker = a.marker
+        recovery = marker.exists()
+        if (!recovery) check(marker.createNewFile())
         val protection = ContentBlocking.Settings.Builder()
             .antiTracking(ContentBlocking.AntiTracking.STRICT)
             .enhancedTrackingProtectionLevel(ContentBlocking.EtpLevel.STRICT)
@@ -95,7 +102,7 @@ object Browser {
         if (recovery) clear() else begin()
     }
 
-    fun configure(selected: Set<Option>) {
+    private fun configure(selected: Set<Option>) {
         if (locked) return
         val changed = Option.entries.filter { (it in preferences) != (it in selected) }
         preferences = selected
@@ -110,7 +117,7 @@ object Browser {
 
     private fun begin() {
         session.open(runtime)
-        open = true
+        sessionOpen = true
         locked = false
         activity?.render()
     }
@@ -119,10 +126,13 @@ object Browser {
         if (locked) return
         locked = true
         history.clear()
+        state = null
+        restore = null
+        pendingInput = null
         session.stop()
         activity?.view?.releaseSession()
         session.close()
-        open = false
+        sessionOpen = false
         runtime.storageController.clearDataForSessionContext(id)
         clear()
     }
@@ -131,7 +141,7 @@ object Browser {
         attempt++
         handler.removeCallbacks(timeout)
         error = true
-        activity?.render()
+        if (activity == null) cleanupFailed?.invoke() else activity?.render()
     }
 
     fun clear() {
@@ -147,7 +157,7 @@ object Browser {
                     recovery = false
                     recovered = true
                     begin()
-                } else if (activity?.marker?.delete() == true) runtime.shutdown()
+                } else if (marker.delete()) runtime.shutdown()
                 else failed()
             }
         }, { if (current == attempt) failed() })

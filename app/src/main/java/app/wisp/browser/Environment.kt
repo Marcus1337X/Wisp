@@ -1,7 +1,8 @@
 package app.wisp.browser
 
 import android.content.Context
-import android.os.LocaleList
+import android.system.Os
+import android.system.OsConstants
 import org.json.JSONObject
 import org.json.JSONException
 import java.io.IOException
@@ -28,12 +29,8 @@ fun Context.profiles(): List<Profile> {
                 p
             }
         }
-    } catch (_: IOException) { emptyList() }
-      catch (_: JSONException) { emptyList() }
+    } catch (_: IOException) { emptyList() } catch (_: JSONException) { emptyList() }
 }
-
-val languages = mapOf("US" to "en-US", "GB" to "en-GB", "JP" to "ja-JP",
-    "DE" to "de-DE", "FR" to "fr-FR")
 
 const val UNSUPPORTED_REGION = "不在一键配置支持的国家地区列表，无法一键配置"
 val oneClickLanguages = mapOf(
@@ -44,9 +41,9 @@ val oneClickLanguages = mapOf(
     "HK" to "zh-HK", "MO" to "zh-MO"
 )
 
-data class Region(val country: String, val zone: String)
+class Region(val country: String, val zone: String, val ip: String)
 
-const val REGION_ENDPOINT = "https://ipwho.is/?fields=success,country_code,timezone"
+const val REGION_ENDPOINT = "https://ipwho.is/?fields=success,ip,country_code,timezone"
 
 fun lookupRegion(endpoint: String = REGION_ENDPOINT): Region? {
     val task = FutureTask { region(endpoint) }
@@ -63,21 +60,19 @@ fun region(endpoint: String): Region? {
         client.instanceFollowRedirects = false
         client.useCaches = false
         val json = JSONObject(client.inputStream.bufferedReader().use { it.readText() })
+        val ip = json.getString("ip")
         val code = json.getString("country_code")
         val zone = json.getJSONObject("timezone").getString("id")
+        val family = if (':' in ip) OsConstants.AF_INET6 else OsConstants.AF_INET
         if (json.getBoolean("success") && code in Locale.getISOCountries() &&
-            zone in ZoneId.getAvailableZoneIds()) Region(code, zone) else null
-    } catch (_: IOException) { null }
-      catch (_: JSONException) { null }
+            zone in ZoneId.getAvailableZoneIds() && Os.inet_pton(family, ip) != null)
+            Region(code, zone, ip) else null
+    } catch (_: IOException) { null } catch (_: JSONException) { null }
     finally { client.disconnect() }
 }
 
-fun locales(region: Region?, manual: String?): Array<String> {
-    val system = LocaleList.getDefault()
-    val tag = manual ?: region?.let { r ->
-        oneClickLanguages[r.country] ?: languages[r.country] ?: (0 until system.size()).map { system[it] }
-            .firstOrNull { it.country == r.country }?.toLanguageTag()
-    } ?: return system.toLanguageTags().split(",").toTypedArray()
+fun locales(country: String): Array<String> {
+    val tag = oneClickLanguages.getValue(country)
     // Gecko bundles Tagalog as tl and Traditional Chinese as zh-TW.
     return when (tag) {
         "fil-PH" -> arrayOf(tag, "fil", "tl")

@@ -9,7 +9,6 @@ object Hooks {
     private var inject = false
     fun options() = next.also { next = Bundle() }
     fun choose(options: Bundle, profiles: List<Profile>): Choice {
-        inject = options.getBoolean("failClear")
         val random = app.wisp.browser.choose(profiles)
         val profile = when (val id = options.getString("profile")) {
             null -> random.profile
@@ -24,7 +23,10 @@ object Hooks {
         return Choice(profile, options.getBoolean("dark", random.dark), options.getFloat("scale", random.scale))
     }
     fun contextId(options: Bundle) = options.getString("context")
-    fun isPrivate(options: Bundle) = !options.getBoolean("normal")
+    fun isPrivate(options: Bundle): Boolean {
+        inject = options.getBoolean("failClear")
+        return !options.getBoolean("normal")
+    }
     fun protection(options: Bundle, builder: ContentBlocking.Settings.Builder) {
         if (options.containsKey("strip")) builder.queryParameterStrippingStripList("gv_track")
             .queryParameterStrippingPrivateBrowsingEnabled(options.getBoolean("strip"))
@@ -43,7 +45,7 @@ object Hooks {
                 val cb = settings.contentBlocking
                 val json = JSONObject().put("pid", android.os.Process.myPid()).put("context", id)
                     .put("instance", System.identityHashCode(a)).put("recovered", recovered)
-                    .put("locked", locked).put("open", open).put("url", url).put("title", title)
+                    .put("locked", locked).put("open", sessionOpen).put("url", url).put("title", title)
                     .put("dpi", settings.displayDpiOverride).put("choice", choice.toString())
                     .put("private", session.settings.usePrivateMode).put("tracking", session.settings.useTrackingProtection)
                     .put("strict", cb.enhancedTrackingProtectionLevel == ContentBlocking.EtpLevel.STRICT &&

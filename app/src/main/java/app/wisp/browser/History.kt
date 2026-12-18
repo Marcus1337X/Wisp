@@ -6,8 +6,8 @@ import android.view.ViewGroup
 import android.widget.*
 import androidx.core.widget.doAfterTextChanged
 
-/** The list and its search query never leave the browser process. */
-fun BrowserActivity.showHistory(open: (String) -> Unit) {
+/** History belongs to this environment. The search query stays in this sheet. */
+fun BrowserActivity.showHistory(visit: (String) -> Unit) {
     val entries = Browser.history.entries.toList().asReversed()
     if (entries.isEmpty()) {
         sheet("历史记录", "当前环境还没有访问记录。", "关闭") {}
@@ -60,13 +60,17 @@ fun BrowserActivity.showHistory(open: (String) -> Unit) {
             sheet("清空历史记录？", "同时清空前进和后退记录。", "确认清空", "取消", destructive = true) { clear ->
                 if (clear && !Browser.locked) {
                     Browser.history.clear()
+                    Browser.state = null
                     Browser.session.purgeHistory()
+                    onCanGoBack(Browser.session, false)
+                    onCanGoForward(Browser.session, false)
+                    Browser.session.flushSessionState()
                 }
             }
         }
     }
     list.setOnItemClickListener { _, _, index, _ ->
         dialog.dismiss()
-        open(shown[index].key)
+        visit(shown[index].key)
     }
 }

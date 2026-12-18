@@ -37,7 +37,7 @@ fun GeckoSessionSettings.applyOptions(options: Set<Option>) {
     suspendMediaWhenInactive = Option.PAUSE in options
 }
 
-fun Activity.settingsSheet(initial: Set<Option>, temporary: Boolean, save: (Set<Option>) -> Unit) {
+fun Activity.settingsSheet(initial: Set<Option>, save: (Set<Option>) -> Unit) {
     val selection = initial.toMutableSet()
     val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
     val tabs = ChipGroup(this).apply { isSingleSelection = true; isSelectionRequired = true }
@@ -67,8 +67,7 @@ fun Activity.settingsSheet(initial: Set<Option>, temporary: Boolean, save: (Set<
             }
         })
     }
-    tabs.check(tabs.getChildAt(if (temporary) 1 else 0).id)
-    sheet(if (temporary) "当前环境设置" else "浏览设置",
-        if (temporary) "仅当前环境有效" else "新建环境的默认设置",
+    tabs.check(tabs.getChildAt(0).id)
+    sheet("浏览设置", "下次进入环境时生效",
         "应用", "取消", panel) { if (it && initial != selection) save(selection) }
 }
