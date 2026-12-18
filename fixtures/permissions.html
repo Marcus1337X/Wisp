@@ -1,0 +1,43 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>权限测试</title>
+<h1>权限测试</h1>
+<button id="geo">请求定位</button>
+<button id="camera">请求相机</button>
+<button id="microphone">请求麦克风</button>
+<button id="stop">停止媒体</button>
+<pre id="out">就绪</pre>
+<script>
+const output = document.querySelector('#out');
+let stream;
+const results = {};
+async function record(kind, result) {
+  results[kind] = result;
+  output.textContent = `${kind}：${result}`;
+  await fetch('/permissions', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({kind, result, activeTracks: stream?.getTracks().filter(t => t.readyState === 'live').length || 0}) });
+}
+document.querySelector('#geo').onclick = () => navigator.geolocation.getCurrentPosition(
+  () => record('定位', '已授权'),
+  e => record('定位', `拒绝 ${e.code}`), {timeout:5000});
+document.querySelector('#camera').onclick = async () => {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({video:true, audio:false});
+    const track = stream.getVideoTracks()[0];
+    await record('相机', `已启动 ${track.readyState}`);
+    track.addEventListener('ended', () => record('相机', `已停止 ${track.readyState}`), {once:true});
+  } catch (e) { stream = undefined; await record('相机', `拒绝 ${e.name}`); }
+};
+document.querySelector('#microphone').onclick = async () => {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({video:false, audio:true});
+    await record('麦克风', `已启动 ${stream.getAudioTracks()[0].readyState}`);
+  } catch (e) { stream = undefined; await record('麦克风', `拒绝 ${e.name}`); }
+};
+document.querySelector('#stop').onclick = async () => {
+  const tracks = stream?.getTracks() || [];
+  tracks.forEach(track => track.stop());
+  stream = undefined;
+  await record('媒体', `已停止 ${tracks.map(t => t.readyState).join(',') || '无活动轨道'}`);
+};
+</script>

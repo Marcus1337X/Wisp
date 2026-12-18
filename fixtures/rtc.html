@@ -1,0 +1,53 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WebRTC 测试</title>
+<h1>WebRTC 测试</h1>
+<button id="run">运行本地连接</button>
+<pre id="out">就绪</pre>
+<script>
+const output = document.querySelector('#out');
+const report = async result => {
+  output.textContent = result;
+  await fetch('/rtc', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({result})});
+};
+document.querySelector('#run').onclick = async () => {
+  let a, b, channel;
+  try {
+    a = new RTCPeerConnection({iceServers:[]});
+    b = new RTCPeerConnection({iceServers:[]});
+    const pendingForA = [], pendingForB = [];
+    let aRemoteReady = false, bRemoteReady = false;
+    a.onicecandidate = e => { if (e.candidate) (bRemoteReady ? b.addIceCandidate(e.candidate) : pendingForB.push(e.candidate)); };
+    b.onicecandidate = e => { if (e.candidate) (aRemoteReady ? a.addIceCandidate(e.candidate) : pendingForA.push(e.candidate)); };
+    b.ondatachannel = e => {
+      const incoming = e.channel;
+      incoming.onmessage = event => incoming.send(`ACK:${event.data}`);
+    };
+    channel = a.createDataChannel('wisp');
+    const opened = new Promise((resolve,reject) => {
+      channel.onopen = resolve;
+      channel.onerror = () => reject(new Error('datachannel error'));
+      setTimeout(() => reject(new Error('DataChannel timeout')), 20000);
+    });
+    await a.setLocalDescription(await a.createOffer());
+    await b.setRemoteDescription(a.localDescription);
+    bRemoteReady = true;
+    for (const c of pendingForB.splice(0)) await b.addIceCandidate(c);
+    await b.setLocalDescription(await b.createAnswer());
+    await a.setRemoteDescription(b.localDescription);
+    aRemoteReady = true;
+    for (const c of pendingForA.splice(0)) await a.addIceCandidate(c);
+    await opened;
+    const message = crypto.randomUUID();
+    const ack = new Promise((resolve,reject) => {
+      channel.onmessage = e => e.data === `ACK:${message}` ? resolve(e.data) : reject(new Error('ack mismatch'));
+      setTimeout(() => reject(new Error('ack timeout')), 10000);
+    });
+    channel.send(message);
+    const received = await ack;
+    await report(`RTC_OK ${received}`);
+  } catch (e) { await report(`RTC_FAILED ${e.name}: ${e.message}`); }
+  finally { channel?.close(); a?.close(); b?.close(); }
+};
+</script>

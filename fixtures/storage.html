@@ -1,0 +1,89 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Storage probe</title>
+<pre id="out">STORAGE_RUNNING</pre>
+<script>
+(async () => {
+  const params = new URLSearchParams(location.search);
+  const mode = params.get('mode') || 'read';
+  const token = params.get('token') || '';
+  const key = 'wisp-storage-probe';
+  const dbName = 'wisp-storage-probe';
+  const result = { mode, token, secureContext: isSecureContext, failures: {} };
+  const set = (name, value) => { try { localStorage.setItem(name, value); result[name] = localStorage.getItem(name); } catch (e) { result.failures[name] = `${e.name}: ${e.message}`; } };
+  const read = name => { try { result[name] = localStorage.getItem(name); } catch (e) { result.failures[name] = `${e.name}: ${e.message}`; } };
+
+  try {
+    if (mode === 'write') {
+      document.cookie = `${key}=${encodeURIComponent(token)}; Path=/; SameSite=Lax`;
+      result.cookie = document.cookie.split('; ').find(item => item.startsWith(`${key}=`))?.slice(key.length + 1) || null;
+      set('localStorage', token);
+      try { sessionStorage.setItem(key, token); result.sessionStorage = sessionStorage.getItem(key); }
+      catch (e) { result.failures.sessionStorage = `${e.name}: ${e.message}`; }
+    } else {
+      result.cookie = document.cookie.split('; ').find(item => item.startsWith(`${key}=`))?.slice(key.length + 1) || null;
+      read('localStorage');
+      try { result.sessionStorage = sessionStorage.getItem(key); }
+      catch (e) { result.failures.sessionStorage = `${e.name}: ${e.message}`; }
+    }
+  } catch (e) { result.failures.cookie = `${e.name}: ${e.message}`; }
+
+  try {
+    const open = indexedDB.open(dbName, 1);
+    const db = await new Promise((resolve, reject) => {
+      open.onupgradeneeded = () => open.result.createObjectStore('values');
+      open.onsuccess = () => resolve(open.result);
+      open.onerror = () => reject(open.error);
+      open.onblocked = () => reject(new Error('database open blocked'));
+    });
+    result.indexedDB = await new Promise((resolve, reject) => {
+      const tx = db.transaction('values', mode === 'write' ? 'readwrite' : 'readonly');
+      const store = tx.objectStore('values');
+      const request = mode === 'write' ? store.put(token, key) : store.get(key);
+      let value = null;
+      request.onsuccess = () => { value = request.result ?? null; };
+      tx.oncomplete = () => resolve(value);
+      request.onerror = () => reject(request.error);
+      tx.onerror = () => reject(tx.error || new Error('transaction failed'));
+      tx.onabort = () => reject(tx.error || new Error('transaction aborted'));
+    });
+    db.close();
+  } catch (e) { result.failures.indexedDB = `${e.name}: ${e.message}`; }
+
+  if ('caches' in window) {
+    try {
+      const cacheUrl = `/storage-cache-sentinel?token=${encodeURIComponent(token)}`;
+      if (mode === 'write') {
+        const cache = await caches.open('wisp-probe');
+        await cache.put(cacheUrl, new Response(token));
+      }
+      const cache = await caches.open('wisp-probe');
+      const cached = await cache.match(cacheUrl);
+      result.cacheStorage = cached ? await cached.text() : null;
+    } catch (e) { result.failures.cacheStorage = `${e.name}: ${e.message}`; }
+  } else result.cacheStorage = 'unsupported';
+
+  if ('serviceWorker' in navigator) {
+    try {
+      if (mode === 'write') {
+        await navigator.serviceWorker.register('/storage-worker.js', { scope: '/' });
+        await navigator.serviceWorker.ready;
+      }
+      const registrations = await navigator.serviceWorker.getRegistrations();
+      result.serviceWorker = registrations.some(registration => registration.active?.scriptURL.endsWith('/storage-worker.js'));
+    } catch (e) { result.failures.serviceWorker = `${e.name}: ${e.message}`; }
+  } else result.serviceWorker = 'unsupported';
+
+  document.querySelector('#out').textContent = JSON.stringify(result);
+  const response = await fetch('/storage', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(result)
+  });
+  document.title = response.ok ? `STORAGE_${mode.toUpperCase()}_OK` : 'STORAGE_REPORT_FAILED';
+})().catch(error => {
+  document.title = 'STORAGE_PROBE_FAILED';
+  document.querySelector('#out').textContent = `${error.name}: ${error.message}`;
+});
+</script>

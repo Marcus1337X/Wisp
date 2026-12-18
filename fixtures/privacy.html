@@ -1,0 +1,15 @@
+<!doctype html><meta charset="utf-8"><title>Privacy test</title>
+<body><pre id="status">WAIT</pre>
+<iframe id="third" hidden></iframe>
+<script>
+const state={};
+async function send(){
+  state.url=location.href;
+  state.canvas=(()=>{const c=document.createElement('canvas');c.width=8;c.height=8;const x=c.getContext('2d');x.fillStyle='#378';x.fillRect(0,0,8,8);return c.toDataURL()})()
+  state.canvasAgain=(()=>{const c=document.createElement('canvas');c.width=8;c.height=8;const x=c.getContext('2d');x.fillStyle='#378';x.fillRect(0,0,8,8);return c.toDataURL()})()
+  state.cookie=document.cookie;
+  const r=await fetch('/privacy-report',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(state)});
+  document.title=r.ok?'PRIVACY_OK':'PRIVACY_FAILED';document.getElementById('status').textContent=JSON.stringify(state);
+}
+send().catch(e=>{document.title='PRIVACY_FAILED';document.getElementById('status').textContent=String(e)})
+</script></body>

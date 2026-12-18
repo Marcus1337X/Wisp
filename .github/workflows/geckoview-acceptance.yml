@@ -18,11 +18,17 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
           test -w /dev/kvm
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
       - name: Build and run unit tests
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest
+          ./gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest :app:assembleRelease
+      - uses: actions/upload-artifact@v7
+        with:
+          name: unsigned-release
+          path: app/build/outputs/apk/release/*-unsigned.apk
+          compression-level: 0
+          retention-days: 2
       - name: Exercise actual GeckoView
         uses: reactivecircus/android-emulator-runner@v2
         with:
