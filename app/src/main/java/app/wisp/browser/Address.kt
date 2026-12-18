@@ -16,5 +16,5 @@ fun addressTarget(input: String): String {
     if (host.none { it.isWhitespace() } &&
         (host.equals("localhost", true) || '.' in host || host.startsWith('[') ||
             '@' in host || '/' in text || '\\' in text)) return "https://$text"
-    return "https://duckduckgo.com/?q=" + URLEncoder.encode(text, "UTF-8")
+    return "https://www.google.com/search?q=" + URLEncoder.encode(text, "UTF-8")
 }

@@ -38,7 +38,7 @@ class BrowserActivity : Activity(), NavigationDelegate, GeckoSession.ContentDele
         view = GeckoView(this).apply { isSaveEnabled = false }
         content.addView(view, -1, -1)
         landing = layoutInflater.inflate(R.layout.start, content, false)
-        landing.findViewById<TextView>(R.id.subtitle).text = "无痕浏览 · DuckDuckGo 搜索"
+        landing.findViewById<TextView>(R.id.subtitle).text = "无痕浏览 · Google 搜索"
         landing.isFocusableInTouchMode = true
         content.addView(landing)
         landing.requestFocus()

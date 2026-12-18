@@ -5,8 +5,8 @@ import org.junit.Test
 
 class AddressTest {
     @Test fun searchEncodesKeywords() {
-        assertEquals("https://duckduckgo.com/?q=Wisp", addressTarget("Wisp"))
-        assertEquals("https://duckduckgo.com/?q=%E5%A4%A9%E6%B0%94+C%2B%2B+%26+%23",
+        assertEquals("https://www.google.com/search?q=Wisp", addressTarget("Wisp"))
+        assertEquals("https://www.google.com/search?q=%E5%A4%A9%E6%B0%94+C%2B%2B+%26+%23",
             addressTarget(" 天气 C++ & # "))
     }
 
