@@ -16,6 +16,8 @@ async function measure(){
  dark:matchMedia('(prefers-color-scheme: dark)').matches,
  textWidth:document.getElementById('sample').getBoundingClientRect().width,
  languages:[...navigator.languages],language:navigator.language,zone:Intl.DateTimeFormat().resolvedOptions().timeZone,
+ janOffset:new Date(Date.UTC(2026,0,15,12)).getTimezoneOffset(),
+ julOffset:new Date(Date.UTC(2026,6,15,12)).getTimezoneOffset(),
  webrtc:typeof RTCPeerConnection==='function',canvasHash:Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')};
 }
 measure().then(async first=>{

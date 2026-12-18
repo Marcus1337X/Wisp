@@ -244,6 +244,8 @@ class Acceptance {
 
     @Test fun M03() = storageTest()
     @Test fun M04() {
+        val phone = ZoneId.systemDefault()
+        val errors = mutableListOf<String>()
         for (key in listOf("US","JP","invalid","slow","same")) {
             start("endpoint" to "$base/region?$key")
             val data = probe()
@@ -263,13 +265,25 @@ class Acceptance {
                 "same" -> ZoneId.systemDefault().id
                 else -> null
             }
-            assertTrue(label, label.contains(when {
-                zone == null -> "回退"
-                ZoneId.of(zone).normalized() == ZoneId.of(first.getString("zone")).normalized() -> "时区一致"
-                else -> "时区未同步"
-            }))
+            val target = zone?.let { ZoneId.of(it) } ?: phone
+            assertEquals("Android 系统时区不能改变", phone, ZoneId.systemDefault())
+            assertTrue(label, label.contains(target.id))
+            if (zone == null) assertTrue(label, label.contains("回退"))
+            for (sample in listOf(first, data.getJSONObject("second"))) {
+                val actual = ZoneId.of(sample.getString("zone"))
+                if (actual.normalized() != target.normalized())
+                    errors.add("$key Intl expected=$target actual=$actual")
+                for ((month, field) in listOf(1 to "janOffset", 7 to "julOffset")) {
+                    val instant = LocalDate.of(2026, month, 15).atTime(12, 0).toInstant(ZoneOffset.UTC)
+                    val expectedOffset = -target.rules.getOffset(instant).totalSeconds / 60
+                    val offset = sample.getInt(field)
+                    if (offset != expectedOffset)
+                        errors.add("$key $field expected=$expectedOffset actual=$offset")
+                }
+            }
             destroy()
         }
+        assertTrue(errors.joinToString(), errors.isEmpty())
         val la = ZoneId.of("America/Los_Angeles")
         for ((month,offset) in listOf(1 to -8,7 to -7))
             assertEquals(offset*3600,LocalDate.of(2026,month,15).atStartOfDay(la).offset.totalSeconds)

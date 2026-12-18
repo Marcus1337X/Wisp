@@ -55,6 +55,10 @@ object Browser {
             .contentBlocking(protection.build())
             .locales(options.getStringArray("languages"))
             .loginAutofillEnabled(false).remoteDebuggingEnabled(false).consoleOutput(false)
+        // GeckoThread forwards these extras to content processes before JS starts.
+        options.getString("zone")?.let { zone ->
+            settings.extras(Bundle().apply { putString("env0", "TZ=$zone") })
+        }
         choice.profile?.let {
             settings.screenSizeOverride(it.width, it.height).displayDensityOverride(it.density)
                 .displayDpiOverride(it.dpi)
