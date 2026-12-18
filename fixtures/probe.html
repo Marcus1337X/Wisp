@@ -1,0 +1,26 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GeckoView 验收探针</title>
+<span id="sample" style="display:inline-block;font:24px sans-serif;white-space:nowrap">MMMMMMMM</span>
+<pre id="out"></pre>
+<script>
+async function measure(){
+ await document.fonts.ready;
+ const canvas=document.createElement('canvas');canvas.width=280;canvas.height=80;
+ const c=canvas.getContext('2d');
+ const grad=c.createLinearGradient(0,0,280,80);grad.addColorStop(0,'orange');grad.addColorStop(1,'teal');
+ c.fillStyle=grad;c.fillRect(0,0,280,80);c.fillStyle='white';c.font='25px serif';c.fillText('GV • 0123456789',12,45);
+ const bytes=c.getImageData(0,0,280,80).data;
+ const digest=await crypto.subtle.digest('SHA-256',bytes);
+ return {width:screen.width,height:screen.height,dpr:devicePixelRatio,innerWidth,innerHeight,
+ dark:matchMedia('(prefers-color-scheme: dark)').matches,
+ textWidth:document.getElementById('sample').getBoundingClientRect().width,
+ languages:[...navigator.languages],language:navigator.language,zone:Intl.DateTimeFormat().resolvedOptions().timeZone,
+ webrtc:typeof RTCPeerConnection==='function',canvasHash:Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')};
+}
+measure().then(async first=>{
+ const second=await measure();
+ document.getElementById('out').textContent=JSON.stringify({first,second});
+ const res=await fetch('/probe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({first,second})});
+ document.title=res.ok?'PROBE_OK':'PROBE_FAILED';
+}).catch(e=>{document.title='PROBE_FAILED';document.getElementById('out').textContent=e.name});
+</script></html>

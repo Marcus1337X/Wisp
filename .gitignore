@@ -1,0 +1,15 @@
+/debug/
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+*.apk
+*.aab
+.env
+.env.*
+local.properties
+keystore.properties
+signing.properties
+.gradle/
+**/build/

@@ -1,0 +1,310 @@
+{
+  "source": "https://github.com/SimonMarquis/Firebase-Test-Lab-Devices/blob/main/android_devices.json",
+  "schemaSource": "https://firebase.google.com/docs/test-lab/reference/testing/rest/v1/testEnvironmentCatalog#AndroidModel",
+  "notes": "保守筛选版。每组至少有两款不同名称的实体手机支持，排除来源冲突的 a14m。竖屏 px，densityDpi 为目录逻辑密度，density 为 densityDpi / 160，非实测网页 DPR。",
+  "profiles": [
+    {
+      "id": "720x1600_300",
+      "widthPx": 720,
+      "heightPx": 1600,
+      "densityDpi": 300,
+      "density": 1.875,
+      "devices": [
+        {
+          "manufacturer": "Samsung",
+          "model": "Galaxy A04s",
+          "testLabId": "a04s"
+        },
+        {
+          "manufacturer": "Samsung",
+          "model": "Galaxy A06",
+          "testLabId": "a06"
+        },
+        {
+          "manufacturer": "Samsung",
+          "model": "Galaxy A12",
+          "testLabId": "a12"
+        },
+        {
+          "manufacturer": "Samsung",
+          "model": "Galaxy A13 5G",
+          "testLabId": "a13x"
+        }
+      ]
+    },
+    {
+      "id": "720x1600_320",
+      "widthPx": 720,
+      "heightPx": 1600,
+      "densityDpi": 320,
+      "density": 2,
+      "devices": [
+        {
+          "manufacturer": "realme",
+          "model": "realme C53",
+          "testLabId": "RE58C2"
+        },
+        {
+          "manufacturer": "realme",
+          "model": "RMX3231",
+          "testLabId": "RMX3231"
+        }
+      ]
+    },
+    {
+      "id": "720x1612_320",
+      "widthPx": 720,
+      "heightPx": 1612,
+      "densityDpi": 320,
+      "density": 2,
+      "devices": [
+        {
+          "manufacturer": "INFINIX MOBILITY LIMITED",
+          "model": "Infinix SMART 8",
+          "testLabId": "Infinix-X6525"
+        },
+        {
+          "manufacturer": "OPPO",
+          "model": "A38",
+          "testLabId": "OP5759L1"
+        },
+        {
+          "manufacturer": "TECNO",
+          "model": "TECNO POP 7",
+          "testLabId": "TECNO-BF6"
+        },
+        {
+          "manufacturer": "TECNO MOBILE LIMITED",
+          "model": "SPARK Go 2024",
+          "testLabId": "TECNO-BG6"
+        },
+        {
+          "manufacturer": "TECNO",
+          "model": "TECNO SPARK 10C",
+          "testLabId": "TECNO-KI5k"
+        }
+      ]
+    },
+    {
+      "id": "1080x2340_480",
+      "widthPx": 1080,
+      "heightPx": 2340,
+      "densityDpi": 480,
+      "density": 3,
+      "devices": [
+        {
+          "manufacturer": "Samsung",
+          "model": "Galaxy S22",
+          "testLabId": "SC-51C"
+        },
+        {
+          "manufacturer": "Samsung",
+          "model": "Galaxy S24",
+          "testLabId": "SC-51E"
+        },
+        {
+          "manufacturer": "Samsung",
+          "model": "Galaxy S22",
+          "testLabId": "SCG13"
+        }
+      ]
+    },
+    {
+      "id": "1080x2400_420",
+      "widthPx": 1080,
+      "heightPx": 2400,
+      "densityDpi": 420,
+      "density": 2.625,
+      "devices": [
+        {
+          "manufacturer": "Google",
+          "model": "Pixel 8a",
+          "testLabId": "akita"
+        },
+        {
+          "manufacturer": "Google",
+          "model": "Pixel 6a",
+          "testLabId": "bluejay"
+        },
+        {
+          "manufacturer": "Google",
+          "model": "Pixel 7a",
+          "testLabId": "lynx"
+        },
+        {
+          "manufacturer": "Google",
+          "model": "Pixel 6",
+          "testLabId": "oriole"
+        },
+        {
+          "manufacturer": "Google",
+          "model": "Pixel 7",
+          "testLabId": "panther"
+        },
+        {
+          "manufacturer": "Google",
+          "model": "Pixel 8",
+          "testLabId": "shiba"
+        }
+      ]
+    },
+    {
+      "id": "1080x2400_450",
+      "widthPx": 1080,
+      "heightPx": 2400,
+      "densityDpi": 450,
+      "density": 2.8125,
+      "devices": [
+        {
+          "manufacturer": "Samsung",
+          "model": "Galaxy A53 5G",
+          "testLabId": "SC-53C"
+        },
+        {
+          "manufacturer": "Samsung",
+          "model": "Galaxy A05s",
+          "testLabId": "a05s"
+        },
+        {
+          "manufacturer": "Samsung",
+          "model": "Galaxy A05s",
+          "testLabId": "a05sub"
+        }
+      ]
+    },
+    {
+      "id": "1080x2400_480",
+      "widthPx": 1080,
+      "heightPx": 2400,
+      "densityDpi": 480,
+      "density": 3,
+      "devices": [
+        {
+          "manufacturer": "OPPO",
+          "model": "CPH2195",
+          "testLabId": "OP4F39L1"
+        },
+        {
+          "manufacturer": "OPPO",
+          "model": "A79 5G",
+          "testLabId": "OP573DL1"
+        },
+        {
+          "manufacturer": "OnePlus",
+          "model": "OnePlus Nord CE 3 Lite 5G",
+          "testLabId": "OP5958L1"
+        }
+      ]
+    },
+    {
+      "id": "1080x2404_390",
+      "widthPx": 1080,
+      "heightPx": 2404,
+      "densityDpi": 390,
+      "density": 2.4375,
+      "devices": [
+        {
+          "manufacturer": "Google",
+          "model": "Pixel 11 Pro XL",
+          "testLabId": "kodiak"
+        },
+        {
+          "manufacturer": "Google",
+          "model": "Pixel 10 Pro XL",
+          "testLabId": "mustang"
+        }
+      ]
+    },
+    {
+      "id": "1080x2408_450",
+      "widthPx": 1080,
+      "heightPx": 2408,
+      "densityDpi": 450,
+      "density": 2.8125,
+      "devices": [
+        {
+          "manufacturer": "Samsung",
+          "model": "Galaxy A13",
+          "testLabId": "a13"
+        },
+        {
+          "manufacturer": "Samsung",
+          "model": "Galaxy A14 5G",
+          "testLabId": "a14xmsq"
+        }
+      ]
+    },
+    {
+      "id": "1080x2412_480",
+      "widthPx": 1080,
+      "heightPx": 2412,
+      "densityDpi": 480,
+      "density": 3,
+      "devices": [
+        {
+          "manufacturer": "OnePlus",
+          "model": "OnePlus 11 5G",
+          "testLabId": "CPH2449"
+        },
+        {
+          "manufacturer": "OnePlus",
+          "model": "OnePlus 10T 5G",
+          "testLabId": "OP5552L1"
+        }
+      ]
+    },
+    {
+      "id": "1080x2424_420",
+      "widthPx": 1080,
+      "heightPx": 2424,
+      "densityDpi": 420,
+      "density": 2.625,
+      "devices": [
+        {
+          "manufacturer": "Google",
+          "model": "Pixel 11",
+          "testLabId": "cubs"
+        },
+        {
+          "manufacturer": "Google",
+          "model": "Pixel 10",
+          "testLabId": "frankel"
+        },
+        {
+          "manufacturer": "Google",
+          "model": "Pixel 10a",
+          "testLabId": "stallion"
+        },
+        {
+          "manufacturer": "Google",
+          "model": "Pixel 9a",
+          "testLabId": "tegu"
+        },
+        {
+          "manufacturer": "Google",
+          "model": "Pixel 9",
+          "testLabId": "tokay"
+        }
+      ]
+    },
+    {
+      "id": "1080x2520_450",
+      "widthPx": 1080,
+      "heightPx": 2520,
+      "densityDpi": 450,
+      "density": 2.8125,
+      "devices": [
+        {
+          "manufacturer": "Sony",
+          "model": "Xperia 10 VI",
+          "testLabId": "A402SO"
+        },
+        {
+          "manufacturer": "Sony",
+          "model": "Xperia 10 V",
+          "testLabId": "XQ-DC54"
+        }
+      ]
+    }
+  ]
+}
