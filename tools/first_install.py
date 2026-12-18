@@ -8,7 +8,11 @@ import xml.etree.ElementTree as ET
 
 
 def adb(*args):
-    return subprocess.check_output(['adb', *args], text=True)
+    result = subprocess.run(['adb', *args], text=True, stdout=subprocess.PIPE)
+    if result.returncode:
+        print(result.stdout)
+        result.check_returncode()
+    return result.stdout
 
 
 def tap(text):
@@ -43,7 +47,7 @@ install = adb('install', 'Wisp.apk')
 print(install)
 assert 'Success' in install
 print(adb('shell', 'am', 'start', '-W', '-a', 'android.intent.action.MAIN',
-          '-c', 'android.intent.category.LAUNCHER', '-p', package))
+          '-c', 'android.intent.category.LAUNCHER', '-n', package + '/.MainActivity'))
 print(adb('shell', 'dumpsys', 'package', package, '|', 'grep', '-E', "'versionCode=|firstInstallTime='"))
 tap('新建环境')
 tap('地址栏')
