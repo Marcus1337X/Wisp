@@ -17,6 +17,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+          sudo udevadm settle
           test -w /dev/kvm
       - uses: gradle/actions/setup-gradle@v5
       - name: Build and run unit tests
@@ -38,7 +39,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back emulated
-          script: ./gradlew --no-daemon :app:connectedDebugAndroidTest --rerun-tasks
+          script: ./gradlew --no-daemon :app:connectedDebugAndroidTest || (adb logcat -d -s AndroidRuntime:E GeckoCrashHandler:E WispTest:I; exit 1)
       - name: Check coverage
         run: |
           python3 - <<'PY'
