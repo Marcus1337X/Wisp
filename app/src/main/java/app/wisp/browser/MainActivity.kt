@@ -96,12 +96,26 @@ class MainActivity : Activity() {
         val data = Hooks.options()
         for (option in options()) data.putBoolean(option.name, true)
         val endpoint = data.getString("endpoint") ?: REGION_ENDPOINT
+        val oneClick = defaults.getBoolean("oneClick", false)
         val lookup = query && !data.getBoolean("offline")
         thread {
             val result = if (lookup) lookupRegion(endpoint) else null
+            val language = if (oneClick && result != null) oneClickLanguages[result.country] else manual
+            if (oneClick && result != null && language == null) {
+                runOnUiThread {
+                    busy = false
+                    owner?.apply {
+                        render()
+                        sheet("出口地区已变更", UNSUPPORTED_REGION, "环境管理", "取消") {
+                            if (it) status.performClick()
+                        }
+                    }
+                }
+                return@thread
+            }
             data.putString("country", result?.country)
             data.putString("zone", result?.zone)
-            data.putStringArray("languages", locales(result, data.getString("language") ?: manual))
+            data.putStringArray("languages", locales(result, data.getString("language") ?: language))
             runOnUiThread {
                 val connection = object : ServiceConnection {
                     override fun onServiceConnected(name: ComponentName, binder: IBinder) {

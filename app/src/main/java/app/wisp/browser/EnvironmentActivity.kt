@@ -109,10 +109,13 @@ class EnvironmentActivity : Activity() {
                         auto.text = "按出口 IP 一键配置"
                         if (result == null) {
                             summary.append("\n\n查询失败，已保留原设置。请检查网络后重试。")
+                        } else if (result.country !in oneClickLanguages) {
+                            summary.text = UNSUPPORTED_REGION
                         } else {
-                            defaults.edit().putBoolean("query", true).remove("manual").apply()
+                            defaults.edit().putBoolean("query", true).putBoolean("oneClick", true)
+                                .remove("manual").apply()
                             val country = Locale("", result.country).getDisplayCountry(Locale.SIMPLIFIED_CHINESE)
-                            val language = locales(result, null).first()
+                            val language = oneClickLanguages.getValue(result.country)
                             val recovery = if (marker.exists()) "新建时将先重试清理。\n" else ""
                             summary.text = "${recovery}已启用自动配置 · $country (${result.country})\n网页语言 · $language\n网页时区 · ${result.zone}\n显示、主题和字号 · 每次随机"
                         }
@@ -125,7 +128,8 @@ class EnvironmentActivity : Activity() {
 
     private fun updateSummary() {
         val query = defaults.getBoolean("query", true)
-        val language = defaults.getString("manual", null) ?: if (query) "自动匹配" else "跟随系统"
+        val language = if (defaults.getBoolean("oneClick", false)) "按出口 IP 一键配置"
+            else defaults.getString("manual", null) ?: if (query) "自动匹配" else "跟随系统"
         val zone = if (query) "跟随出口地区" else "跟随手机"
         val recovery = if (marker.exists()) "新建时将先重试清理。\n" else ""
         summary.text = intent.getStringExtra("current") ?:
@@ -156,11 +160,12 @@ class EnvironmentActivity : Activity() {
             if (tag == manual) chips.check(choice.id)
         }
         panel.addView(chips)
-        sheet("地区与语言", "查询时 ipwho.is 会看到出口 IP。关闭查询后，网页使用手机时区。语言可单独选择。",
+        sheet("地区与语言", "查询时 ipwho.is 会看到出口 IP。保存后退出一键配置。关闭查询后，网页使用手机时区。",
             "确定", "取消", panel) { accepted ->
             if (accepted) {
                 val selected = chips.findViewById<Chip>(chips.checkedChipId).tag as String?
-                defaults.edit().putBoolean("query", enabled.isChecked).putString("manual", selected).apply()
+                defaults.edit().putBoolean("query", enabled.isChecked).putString("manual", selected)
+                    .remove("oneClick").apply()
                 updateSummary()
             }
         }

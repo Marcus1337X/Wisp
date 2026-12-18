@@ -35,6 +35,15 @@ fun Context.profiles(): List<Profile> {
 val languages = mapOf("US" to "en-US", "GB" to "en-GB", "JP" to "ja-JP",
     "DE" to "de-DE", "FR" to "fr-FR")
 
+const val UNSUPPORTED_REGION = "不在一键配置支持的国家地区列表，无法一键配置"
+val oneClickLanguages = mapOf(
+    "CN" to "zh-CN", "JP" to "ja-JP", "KR" to "ko-KR", "SG" to "en-SG",
+    "MY" to "ms-MY", "TH" to "th-TH", "VN" to "vi-VN", "ID" to "id-ID",
+    "PH" to "fil-PH", "IN" to "hi-IN", "TR" to "tr-TR", "US" to "en-US",
+    "CA" to "en-CA", "GB" to "en-GB", "DE" to "de-DE", "TW" to "zh-TW",
+    "HK" to "zh-HK", "MO" to "zh-MO"
+)
+
 data class Region(val country: String, val zone: String)
 
 const val REGION_ENDPOINT = "https://ipwho.is/?fields=success,country_code,timezone"
