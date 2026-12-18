@@ -60,4 +60,4 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          script: python3 tools/first_install.py
+          script: python3 tools/first_install.py || (adb logcat -d -s AndroidRuntime:E GeckoCrashHandler:E; exit 1)

@@ -38,8 +38,10 @@ class Page(http.server.BaseHTTPRequestHandler):
 
 
 package = 'app.wisp.browser'
-assert not adb('shell', 'pm', 'path', package).strip()
-assert 'Success' in adb('install', 'Wisp.apk')
+assert 'package:' + package not in adb('shell', 'pm', 'list', 'packages', package).splitlines()
+install = adb('install', 'Wisp.apk')
+print(install)
+assert 'Success' in install
 print(adb('shell', 'am', 'start', '-W', '-a', 'android.intent.action.MAIN',
           '-c', 'android.intent.category.LAUNCHER', '-p', package))
 print(adb('shell', 'dumpsys', 'package', package, '|', 'grep', '-E', "'versionCode=|firstInstallTime='"))
