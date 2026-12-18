@@ -16,7 +16,7 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v5
       - name: Build release and run unit tests
-        run: sh gradlew --no-daemon :app:testReleaseUnitTest :app:assembleRelease
+        run: sh gradlew --no-daemon :app:testDebugUnitTest :app:assembleRelease
       - uses: actions/upload-artifact@v7
         with:
           name: unsigned-release
