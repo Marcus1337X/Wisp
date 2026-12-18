@@ -19,7 +19,7 @@ fun Acceptance.mediaTest() {
     }
 
     try {
-        start("profile" to "1080x2400_420", "scale" to 1f)
+        start("profile" to "1080x2400_480", "scale" to 1f)
         navigate("/permissions")
         waitText("MEDIA_READY")
 
@@ -56,7 +56,7 @@ fun Acceptance.mediaTest() {
         assertTrue("M07 媒体轨道应结束，实际为 $stopped", stopped.getString("result").contains("ended"))
 
         destroy()
-        start("profile" to "1080x2400_420", "scale" to 1f)
+        start("profile" to "1080x2400_480", "scale" to 1f)
         navigate("/permissions")
         waitText("MEDIA_READY")
         click("请求相机")
@@ -68,7 +68,7 @@ fun Acceptance.mediaTest() {
         assertTrue("M07 新环境授权后应能启用相机，实际为 $cameraAgain", cameraAgain.getString("result").contains("已启动 live"))
 
         destroy()
-        start("profile" to "1080x2400_420", "scale" to 1f)
+        start("profile" to "1080x2400_480", "scale" to 1f)
         navigate("/rtc")
         click("运行本地连接")
         waitText("RTC_OK")

@@ -11,8 +11,17 @@ object Hooks {
     fun choose(options: Bundle, profiles: List<Profile>): Choice {
         inject = options.getBoolean("failClear")
         val random = app.wisp.browser.choose(profiles)
-        return Choice(options.getString("profile")?.let { id -> profiles.single { it.id == id } }
-            ?: random.profile, options.getBoolean("dark", random.dark), options.getFloat("scale", random.scale))
+        val profile = when (val id = options.getString("profile")) {
+            null -> random.profile
+            // Keep the original GeckoView measurements available only to explicit debug tests.
+            "1080x2400_420", "1080x2400_450", "1080x2404_390",
+            "1080x2408_450", "1080x2424_420", "1080x2520_450" -> {
+                val (width, height, dpi) = id.split("x", "_").map(String::toInt)
+                Profile(id, width, height, dpi, dpi / 160f)
+            }
+            else -> profiles.single { it.id == id }
+        }
+        return Choice(profile, options.getBoolean("dark", random.dark), options.getFloat("scale", random.scale))
     }
     fun contextId(options: Bundle) = options.getString("context")
     fun isPrivate(options: Bundle) = !options.getBoolean("normal")

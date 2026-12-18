@@ -15,7 +15,7 @@
 - [开发需求](开发需求.md) 规定界面行为、GeckoView API、12 组参数和能力边界。
 - [开发计划](开发计划.md) 给出最小实现顺序和每一步完成条件。
 - [测试方法](测试方法.md) 给出 8 项功能测试和 12 项显示测试。
-- `app/src/main/assets/android-display-profiles-filtered.json` 是应用读取的唯一配置库。
+- `app/src/main/assets/android-display-profiles-filtered.json` 是应用读取的唯一配置库。自 1.4 起仅保留 [1.3 实测通过](https://github.com/Marcus1337X/Wisp/actions/runs/50230171526) 的 D01、D02、D03、D04、D07、D10，创建环境时等概率抽取。其余六组仅供调试版显式执行原有显示测试，保留原验收标准。
 - `fixtures/probe.html` 是网页实测探针，仅供测试。
 - `.github/workflows/geckoview-acceptance.yml` 在 GitHub Actions 启动一台 Android 模拟器并检查用例覆盖。
 

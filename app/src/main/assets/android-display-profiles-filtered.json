@@ -110,69 +110,6 @@
       ]
     },
     {
-      "id": "1080x2400_420",
-      "widthPx": 1080,
-      "heightPx": 2400,
-      "densityDpi": 420,
-      "density": 2.625,
-      "devices": [
-        {
-          "manufacturer": "Google",
-          "model": "Pixel 8a",
-          "testLabId": "akita"
-        },
-        {
-          "manufacturer": "Google",
-          "model": "Pixel 6a",
-          "testLabId": "bluejay"
-        },
-        {
-          "manufacturer": "Google",
-          "model": "Pixel 7a",
-          "testLabId": "lynx"
-        },
-        {
-          "manufacturer": "Google",
-          "model": "Pixel 6",
-          "testLabId": "oriole"
-        },
-        {
-          "manufacturer": "Google",
-          "model": "Pixel 7",
-          "testLabId": "panther"
-        },
-        {
-          "manufacturer": "Google",
-          "model": "Pixel 8",
-          "testLabId": "shiba"
-        }
-      ]
-    },
-    {
-      "id": "1080x2400_450",
-      "widthPx": 1080,
-      "heightPx": 2400,
-      "densityDpi": 450,
-      "density": 2.8125,
-      "devices": [
-        {
-          "manufacturer": "Samsung",
-          "model": "Galaxy A53 5G",
-          "testLabId": "SC-53C"
-        },
-        {
-          "manufacturer": "Samsung",
-          "model": "Galaxy A05s",
-          "testLabId": "a05s"
-        },
-        {
-          "manufacturer": "Samsung",
-          "model": "Galaxy A05s",
-          "testLabId": "a05sub"
-        }
-      ]
-    },
-    {
       "id": "1080x2400_480",
       "widthPx": 1080,
       "heightPx": 2400,
@@ -197,44 +134,6 @@
       ]
     },
     {
-      "id": "1080x2404_390",
-      "widthPx": 1080,
-      "heightPx": 2404,
-      "densityDpi": 390,
-      "density": 2.4375,
-      "devices": [
-        {
-          "manufacturer": "Google",
-          "model": "Pixel 11 Pro XL",
-          "testLabId": "kodiak"
-        },
-        {
-          "manufacturer": "Google",
-          "model": "Pixel 10 Pro XL",
-          "testLabId": "mustang"
-        }
-      ]
-    },
-    {
-      "id": "1080x2408_450",
-      "widthPx": 1080,
-      "heightPx": 2408,
-      "densityDpi": 450,
-      "density": 2.8125,
-      "devices": [
-        {
-          "manufacturer": "Samsung",
-          "model": "Galaxy A13",
-          "testLabId": "a13"
-        },
-        {
-          "manufacturer": "Samsung",
-          "model": "Galaxy A14 5G",
-          "testLabId": "a14xmsq"
-        }
-      ]
-    },
-    {
       "id": "1080x2412_480",
       "widthPx": 1080,
       "heightPx": 2412,
@@ -250,59 +149,6 @@
           "manufacturer": "OnePlus",
           "model": "OnePlus 10T 5G",
           "testLabId": "OP5552L1"
-        }
-      ]
-    },
-    {
-      "id": "1080x2424_420",
-      "widthPx": 1080,
-      "heightPx": 2424,
-      "densityDpi": 420,
-      "density": 2.625,
-      "devices": [
-        {
-          "manufacturer": "Google",
-          "model": "Pixel 11",
-          "testLabId": "cubs"
-        },
-        {
-          "manufacturer": "Google",
-          "model": "Pixel 10",
-          "testLabId": "frankel"
-        },
-        {
-          "manufacturer": "Google",
-          "model": "Pixel 10a",
-          "testLabId": "stallion"
-        },
-        {
-          "manufacturer": "Google",
-          "model": "Pixel 9a",
-          "testLabId": "tegu"
-        },
-        {
-          "manufacturer": "Google",
-          "model": "Pixel 9",
-          "testLabId": "tokay"
-        }
-      ]
-    },
-    {
-      "id": "1080x2520_450",
-      "widthPx": 1080,
-      "heightPx": 2520,
-      "densityDpi": 450,
-      "density": 2.8125,
-      "devices": [
-        {
-          "manufacturer": "Sony",
-          "model": "Xperia 10 VI",
-          "testLabId": "A402SO"
-        },
-        {
-          "manufacturer": "Sony",
-          "model": "Xperia 10 V",
-          "testLabId": "XQ-DC54"
         }
       ]
     }
