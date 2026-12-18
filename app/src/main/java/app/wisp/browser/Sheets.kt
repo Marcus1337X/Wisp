@@ -16,7 +16,7 @@ fun Activity.sheet(
     heading: String, message: String, accept: String,
     cancel: String? = null, content: View? = null, destructive: Boolean = false,
     decide: (Boolean) -> Unit
-) {
+): BottomSheetDialog {
     val dialog = BottomSheetDialog(this)
     val body = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
@@ -60,4 +60,5 @@ fun Activity.sheet(
     dialog.behavior.skipCollapsed = true
     dialog.setOnDismissListener { decide(agreed) }
     dialog.show()
+    return dialog
 }

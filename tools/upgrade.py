@@ -37,6 +37,7 @@ def screenshot(name):
 
 
 loaded = threading.Event()
+desktop = threading.Event()
 
 
 class Page(http.server.BaseHTTPRequestHandler):
@@ -47,6 +48,8 @@ class Page(http.server.BaseHTTPRequestHandler):
         self.wfile.write(b'<h1>Wisp</h1><script>fetch("/ready")</script>')
         if self.path == '/ready':
             loaded.set()
+            if 'Android' not in self.headers.get('User-Agent', '') and 'Firefox/' in self.headers.get('User-Agent', ''):
+                desktop.set()
 
 
 package = 'app.wisp.browser'
@@ -75,6 +78,10 @@ with http.server.HTTPServer(('127.0.0.1', 0), Page) as server:
         if index:
             tap('新建环境', click=False)
             screenshot('home')
+            tap('浏览设置')
+            tap('仅 HTTPS 模式', click=False)
+            screenshot('defaults')
+            tap('取消')
             tap('自动匹配地区  ·  自动语言')
             tap('确定', click=False)
             screenshot('preferences')
@@ -91,6 +98,18 @@ with http.server.HTTPServer(('127.0.0.1', 0), Page) as server:
         adb('shell', 'input', 'text', 'http://127.0.0.1:8800/')
         adb('shell', 'input', 'keyevent', 'ENTER')
         assert loaded.wait(30), 'No JavaScript callback from release build'
+        if index:
+            tap('历史记录')
+            tap('清空记录', click=False)
+            screenshot('history')
+            tap('关闭')
+            tap('当前环境设置')
+            tap('桌面版网站', click=False)
+            screenshot('settings')
+            tap('桌面版网站')
+            desktop.clear()
+            tap('应用')
+            assert desktop.wait(30), 'Desktop browser UA not observed after reload'
         tap('销毁')
         if index:
             tap('确认销毁', click=False)

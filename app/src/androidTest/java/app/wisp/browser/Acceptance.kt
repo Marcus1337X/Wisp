@@ -74,7 +74,7 @@ class Acceptance {
                     "/a" -> page("""<title>PAGE_A</title><a href="/b">打开乙页</a>""")
                     "/b" -> page("<title>PAGE_B</title>乙页")
                     "/body" -> page("""<span id="body">MMMMMMMM</span><script>fetch('/body',{method:'POST',body:JSON.stringify({width:document.querySelector('span').getBoundingClientRect().width})})</script>""")
-                    "/link" -> page("""<a href="$base/privacy.html?${request.path!!.substringAfter('?')}">跨站访问</a>""")
+                    "/link" -> page("""<a style="display:block;padding:32px" href="$base/privacy.html?${request.path!!.substringAfter('?')}">跨站访问</a>""")
                     else -> MockResponse().setResponseCode(404)
                 }
             }
@@ -216,6 +216,16 @@ class Acceptance {
         refresh()
         await("刷新产生新请求") { count.getValue("/b") > n }
         at("/b","PAGE_B")
+        click("历史记录")
+        click(base + "/a")
+        at("/a","PAGE_A")
+        click("历史记录")
+        click("清空记录")
+        click("确认清空")
+        await("清空后不能后退") { element("后退")?.isEnabled == false }
+        click("历史记录")
+        waitText("当前环境还没有访问记录。")
+        click("关闭")
         val port = ServerSocket(0).use { it.localPort }
         navigate("http://127.0.0.1:$port/a")
         waitText("加载失败，点击重试")
@@ -234,6 +244,9 @@ class Acceptance {
             val state = info()
             assertTrue(ids.add(state.getString("context")))
             assertEquals("",state.getString("url"))
+            click("历史记录")
+            waitText("当前环境还没有访问记录。")
+            click("关闭")
             navigate("/a")
             at("/a","PAGE_A")
             destroy()

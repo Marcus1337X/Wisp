@@ -22,6 +22,9 @@ object Browser {
     var back = false
     var forward = false
     var blocked = 0
+    val history = linkedMapOf<String, String>()
+    var preferences = emptySet<Option>()
+        private set
     private var recovery = false
     private val handler = Handler(Looper.getMainLooper())
     private var attempt = 0
@@ -34,6 +37,7 @@ object Browser {
             return
         }
         val options = a.intent.extras!!
+        preferences = Option.entries.filter { options.getBoolean(it.name) }.toSet()
         val profiles = a.profiles()
         choice = Hooks.choose(options, profiles)
         id = Hooks.contextId(options) ?: UUID.randomUUID().toString()
@@ -43,7 +47,7 @@ object Browser {
             .antiTracking(ContentBlocking.AntiTracking.STRICT)
             .enhancedTrackingProtectionLevel(ContentBlocking.EtpLevel.STRICT)
             .enhancedTrackingProtectionCategory(ContentBlocking.EtpCategory.STRICT)
-            .cookieBehaviorPrivateMode(COOKIES)
+            .cookieBehaviorPrivateMode(preferences.cookies())
             .queryParameterStrippingPrivateBrowsingEnabled(true)
         Hooks.protection(options, protection)
         // Gecko 162 defaults to full-page zoom (1). Use text-only zoom (2) so
@@ -52,6 +56,8 @@ object Browser {
         config.writeText("prefs:\n  browser.display.os-zoom-behavior: 2\n")
         val settings = GeckoRuntimeSettings.Builder()
             .configFilePath(config.absolutePath)
+            .allowInsecureConnections(preferences.https())
+            .forceUserScalableEnabled(Option.ZOOM in preferences)
             .contentBlocking(protection.build())
             .locales(options.getStringArray("languages"))
             .loginAutofillEnabled(false).remoteDebuggingEnabled(false).consoleOutput(false)
@@ -76,12 +82,25 @@ object Browser {
         }
         session = GeckoSession(GeckoSessionSettings.Builder().contextId(id)
             .usePrivateMode(Hooks.isPrivate(options)).useTrackingProtection(true)
-            .allowJavascript(true).userAgentMode(GeckoSessionSettings.USER_AGENT_MODE_MOBILE)
-            .viewportMode(GeckoSessionSettings.VIEWPORT_MODE_MOBILE).build())
+            .build())
+        session.settings.applyOptions(preferences)
         session.contentBlockingDelegate = object : ContentBlocking.Delegate {
             override fun onContentBlocked(s: GeckoSession, event: ContentBlocking.BlockEvent) { blocked++ }
         }
         if (recovery) clear() else begin()
+    }
+
+    fun configure(selected: Set<Option>) {
+        if (locked) return
+        val changed = Option.entries.filter { (it in preferences) != (it in selected) }
+        preferences = selected
+        activity?.updateScreenProtection()
+        if (Option.HTTPS in changed) runtime.settings.setAllowInsecureConnections(selected.https())
+        if (Option.BLOCK_COOKIES in changed) runtime.settings.contentBlocking.cookieBehaviorPrivateMode = selected.cookies()
+        if (Option.ZOOM in changed) runtime.settings.setForceUserScalableEnabled(Option.ZOOM in selected)
+        session.settings.applyOptions(selected)
+        if (url.isNotEmpty() && changed.any { it in listOf(Option.HTTPS, Option.BLOCK_COOKIES,
+                Option.ZOOM, Option.NO_JS, Option.DESKTOP) }) session.reload()
     }
 
     private fun begin() {
@@ -94,6 +113,7 @@ object Browser {
     fun destroy() {
         if (locked) return
         locked = true
+        history.clear()
         session.stop()
         activity?.view?.releaseSession()
         session.close()

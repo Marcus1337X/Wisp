@@ -36,6 +36,8 @@ fun Activity.screen(keyboard: (Boolean) -> Unit = {}): LinearLayout {
 class MainActivity : Activity() {
     private lateinit var create: Button
     private lateinit var status: Button
+    private val defaults by lazy { getSharedPreferences("preferences", MODE_PRIVATE) }
+    private fun options() = Option.entries.filter { defaults.getBoolean(it.name, false) }.toSet()
     private var query = true
     private var manual: String? = null
 
@@ -50,16 +52,17 @@ class MainActivity : Activity() {
         create.setOnClickListener { launch() }
         status = findViewById(R.id.region)
         status.setOnClickListener { preferences() }
-        query = state?.getBoolean("query", true) ?: true
-        manual = state?.getString("manual")
+        query = defaults.getBoolean("query", true)
+        manual = defaults.getString("manual", null)
+        findViewById<View>(R.id.defaults).setOnClickListener {
+            settingsSheet(options(), false) { selected ->
+                val edit = defaults.edit()
+                for (option in Option.entries) edit.putBoolean(option.name, option in selected)
+                edit.apply()
+            }
+        }
         owner = this
         render()
-    }
-
-    override fun onSaveInstanceState(out: Bundle) {
-        super.onSaveInstanceState(out)
-        out.putBoolean("query", query)
-        out.putString("manual", manual)
     }
 
     private fun preferences() {
@@ -89,6 +92,7 @@ class MainActivity : Activity() {
             if (accepted) {
                 query = enabled.isChecked
                 manual = chips.findViewById<Chip>(chips.checkedChipId).tag as String?
+                defaults.edit().putBoolean("query", query).putString("manual", manual).apply()
                 render()
             }
         }
@@ -97,6 +101,7 @@ class MainActivity : Activity() {
     private fun render() {
         create.isEnabled = !busy
         status.isEnabled = !busy
+        findViewById<View>(R.id.defaults).isEnabled = !busy
         create.text = if (busy) "正在创建…" else "新建环境"
         val language = manual ?: if (query) "自动语言" else "系统语言"
         status.text = (if (query) "自动匹配地区" else "已关闭地区查询") + "  ·  $language"
@@ -111,6 +116,7 @@ class MainActivity : Activity() {
         busy = true
         render()
         val data = Hooks.options()
+        for (option in options()) data.putBoolean(option.name, true)
         val endpoint = data.getString("endpoint") ?: "https://ipwho.is/?fields=success,country_code,timezone"
         val lookup = query && !data.getBoolean("offline")
         thread {

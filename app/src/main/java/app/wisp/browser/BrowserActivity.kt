@@ -53,6 +53,9 @@ class BrowserActivity : Activity(), NavigationDelegate, GeckoSession.ContentDele
         root.addView(toolbar)
         controls = findViewById(R.id.controls)
         address = findViewById(R.id.address)
+        val settings = findViewById<ImageButton>(R.id.settings)
+        settings.setOnClickListener { settingsSheet(Browser.preferences, true, Browser::configure) }
+        findViewById<View>(R.id.history).setOnClickListener { showHistory(::visit) }
         address.setOnEditorActionListener { _, action, key ->
             if (action == EditorInfo.IME_ACTION_GO || key?.keyCode == KeyEvent.KEYCODE_ENTER) {
                 if (key == null || key.action == KeyEvent.ACTION_DOWN) visit(address.text.toString().trim())
@@ -62,6 +65,7 @@ class BrowserActivity : Activity(), NavigationDelegate, GeckoSession.ContentDele
         val edit = findViewById<ImageButton>(R.id.edit_action)
         val go = findViewById<ImageButton>(R.id.go)
         fun updateEditor() {
+            settings.visibility = if (address.hasFocus()) View.GONE else View.VISIBLE
             val clear = address.hasFocus() && address.text.isNotEmpty()
             edit.contentDescription = if (clear) "清空网址" else "粘贴网址"
             edit.setImageResource(if (clear) R.drawable.ic_close else R.drawable.ic_content_paste)
@@ -93,11 +97,22 @@ class BrowserActivity : Activity(), NavigationDelegate, GeckoSession.ContentDele
                 getSystemService(InputMethodManager::class.java).showSoftInput(address, 0)
             } else Browser.session.reload()
         }
-        findViewById<View>(R.id.details).setOnClickListener { details() }
+        val infoButton = findViewById<Button>(R.id.details)
+        if (resources.configuration.screenWidthDp < 360) {
+            infoButton.text = ""
+            infoButton.layoutParams.width = dp(48)
+        }
+        infoButton.setOnClickListener { details() }
         findViewById<View>(R.id.destroy).setOnClickListener { confirm() }
         Browser.attach(this)
+        updateScreenProtection()
         if (Browser.choice.profile == null) Toast.makeText(this,"显示配置损坏，使用系统显示设置",Toast.LENGTH_LONG).show()
         onBackInvoked()
+    }
+
+    fun updateScreenProtection() {
+        val flag = WindowManager.LayoutParams.FLAG_SECURE
+        if (Option.SECURE in Browser.preferences) window.addFlags(flag) else window.clearFlags(flag)
     }
 
     private fun onBackInvoked() {
@@ -108,7 +123,10 @@ class BrowserActivity : Activity(), NavigationDelegate, GeckoSession.ContentDele
     override fun onBackPressed() = back()
     private fun back() {
         if (!Browser.locked) {
-            if (Browser.back) Browser.session.goBack() else confirm()
+            if (address.hasFocus()) {
+                address.setText(Browser.url)
+                if (landing.visibility == View.VISIBLE) landing.requestFocus() else view.requestFocus()
+            } else if (Browser.back) Browser.session.goBack() else confirm()
         }
     }
 
@@ -202,11 +220,18 @@ class BrowserActivity : Activity(), NavigationDelegate, GeckoSession.ContentDele
     override fun onLocationChange(s: GeckoSession, url: String?, perms: List<GeckoSession.PermissionDelegate.ContentPermission>, gesture: Boolean) {
         if (url != null && web(url)) {
             landing.visibility = View.GONE
+            if (!Browser.locked) {
+                val title = Browser.history.remove(url)
+                Browser.history[url] = title.orEmpty()
+            }
             Browser.url = url
             address.setText(url)
         }
     }
-    override fun onTitleChange(s: GeckoSession, title: String?) { Browser.title = title.orEmpty() }
+    override fun onTitleChange(s: GeckoSession, title: String?) {
+        Browser.title = title.orEmpty()
+        if (Browser.url in Browser.history && !title.isNullOrBlank()) Browser.history[Browser.url] = title
+    }
     override fun onCanGoBack(s: GeckoSession, value: Boolean) { Browser.back = value; previous.isEnabled = value; previous.alpha = if (value) 1f else .35f }
     override fun onCanGoForward(s: GeckoSession, value: Boolean) { Browser.forward = value; next.isEnabled = value; next.alpha = if (value) 1f else .35f }
     override fun onLoadError(s: GeckoSession, uri: String?, error: WebRequestError): GeckoResult<String>? {
