@@ -13,7 +13,6 @@ import java.io.File
 import java.net.*
 import java.util.concurrent.*
 import java.time.*
-import kotlin.math.abs
 
 class Acceptance {
     @get:Rule val test = TestName()
@@ -67,8 +66,9 @@ class Acceptance {
                     }
                     "/storage-worker.js" -> MockResponse().setHeader("Content-Type","application/javascript")
                         .setBody(storageRoute(path)!!)
-                    "/probe" -> page("""<a href="/b">测试链接</a><script>if(!isSecureContext)throw Error('insecure')</script>""" +
-                        asset("probe.html").substringAfter("<title>").let { "<title>$it" })
+                    "/probe" -> MockResponse().setHeader("Cache-Control","no-store")
+                        .setHeader("Content-Type","text/html; charset=utf-8")
+                        .setBody(asset("probe.html"))
                     "/storage","/permissions","/rtc" -> page(asset(path.drop(1)+".html"))
                     "/a" -> page("""<title>PAGE_A</title><a href="/b">打开乙页</a>""")
                     "/b" -> page("<title>PAGE_B</title>乙页")
@@ -187,6 +187,7 @@ class Acceptance {
 
     private fun measurement(): JSONObject {
         val data = report("/probe")
+        assertTrue("探针要求安全上下文", data.getBoolean("secure"))
         waitText("PROBE_OK")
         record(data.toString())
         return data

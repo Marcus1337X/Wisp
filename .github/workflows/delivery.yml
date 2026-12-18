@@ -1,0 +1,63 @@
+name: Wisp first release verification
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: Acceptance run containing the unsigned build
+        required: true
+      trailer:
+        description: Base64 public signing block and ZIP directory
+        required: true
+      digest:
+        description: Local SHA-256 of the signed candidate
+        required: true
+permissions:
+  contents: read
+  actions: read
+jobs:
+  install:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          name: unsigned-release
+          run-id: ${{ inputs.run }}
+          github-token: ${{ github.token }}
+      - name: Verify byte-for-byte identity with locally signed candidate
+        env:
+          TRAILER: ${{ inputs.trailer }}
+          DIGEST: ${{ inputs.digest }}
+        run: |
+          [[ "$DIGEST" =~ ^[0-9a-f]{64}$ ]]
+          python3 - <<'PY'
+          import base64, os, zipfile
+          name = "app-release-unsigned.apk"
+          offset = zipfile.ZipFile(name).start_dir
+          os.rename(name, "Wisp.apk")
+          with open("Wisp.apk", "r+b") as apk:
+              apk.seek(offset)
+              apk.write(base64.b64decode(os.environ["TRAILER"], validate=True))
+              apk.truncate()
+          PY
+          echo "$DIGEST  Wisp.apk" | sha256sum -c -
+          export PATH="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1):$PATH"
+          apksigner verify --print-certs Wisp.apk | tee certificate
+          grep -F "certificate SHA-256 digest: $(cat tools/certificate.sha256)" certificate
+          aapt dump badging Wisp.apk > badging
+          grep "^package: name='app.wisp.browser' versionCode='1'" badging
+          grep "^native-code: .*'arm64-v8a'.*'x86_64'" badging
+          ! grep 'application-debuggable' badging
+          sudo chmod 666 /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: python3 tools/first_install.py

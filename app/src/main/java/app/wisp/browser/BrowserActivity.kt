@@ -12,6 +12,7 @@ import android.widget.*
 import org.mozilla.geckoview.*
 import org.mozilla.geckoview.GeckoSession.NavigationDelegate
 import java.net.URI
+import java.net.URISyntaxException
 import java.time.ZoneId
 
 class BrowserActivity : Activity(), NavigationDelegate, GeckoSession.ContentDelegate {
@@ -113,7 +114,7 @@ class BrowserActivity : Activity(), NavigationDelegate, GeckoSession.ContentDele
         toolbar.visibility = if (active) View.VISIBLE else View.GONE
         if (!active) {
             notice.visibility = View.VISIBLE
-            notice.text = if (Browser.error) "清理失败" else "正在清理…"
+            notice.text = if (Browser.error) "清理失败，点击重试" else "正在清理…"
             notice.isEnabled = Browser.error
             notice.contentDescription = if (Browser.error) "清理失败，点击重试" else null
             notice.setOnClickListener { if (Browser.error) Browser.clear() }
@@ -140,7 +141,11 @@ class BrowserActivity : Activity(), NavigationDelegate, GeckoSession.ContentDele
     private fun visit(input: String) {
         if (Browser.locked) return
         val url = if ("://" in input) input else "https://$input"
-        if (!web(url) || runCatching { URI(url).port > 65535 }.getOrDefault(true)) {
+        val valid = try {
+            val uri = URI(url)
+            web(url) && uri.port <= 65535 && (uri.host != null || ':' !in uri.rawAuthority)
+        } catch (_: URISyntaxException) { false }
+        if (!valid) {
             address.error = "请输入有效的 HTTP 或 HTTPS 网址"
             return
         }

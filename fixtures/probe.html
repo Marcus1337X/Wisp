@@ -1,5 +1,6 @@
 <!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>GeckoView 验收探针</title>
+<a href="/b">测试链接</a><br>
 <span id="sample" style="display:inline-block;font:24px sans-serif;white-space:nowrap">MMMMMMMM</span>
 <pre id="out"></pre>
 <script>
@@ -20,7 +21,7 @@ async function measure(){
 measure().then(async first=>{
  const second=await measure();
  document.getElementById('out').textContent=JSON.stringify({first,second});
- const res=await fetch('/probe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({first,second})});
+ const res=await fetch('/probe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({first,second,secure:isSecureContext})});
  document.title=res.ok?'PROBE_OK':'PROBE_FAILED';
 }).catch(e=>{document.title='PROBE_FAILED';document.getElementById('out').textContent=e.name});
 </script></html>
