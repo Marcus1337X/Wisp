@@ -1,0 +1,117 @@
+package app.wisp.browser
+
+import android.os.*
+import org.mozilla.geckoview.*
+import java.util.UUID
+
+const val COOKIES = ContentBlocking.CookieBehavior.ACCEPT_FIRST_PARTY_AND_ISOLATE_OTHERS
+
+object Browser {
+    lateinit var runtime: GeckoRuntime
+    lateinit var session: GeckoSession
+    lateinit var choice: Choice
+    lateinit var id: String
+    var activity: BrowserActivity? = null
+    var recovered = false
+    var locked = true
+    var error = false
+    var open = false
+    var url = ""
+    var title = ""
+    var back = false
+    var forward = false
+    var blocked = 0
+    private var recovery = false
+    private val handler = Handler(Looper.getMainLooper())
+    private var attempt = 0
+    private val timeout = Runnable { failed() }
+
+    fun attach(a: BrowserActivity) {
+        activity = a
+        if (::runtime.isInitialized) {
+            a.render()
+            return
+        }
+        val options = a.intent.extras!!
+        val profiles = a.profiles()
+        choice = Hooks.choose(options, profiles)
+        id = Hooks.contextId(options) ?: UUID.randomUUID().toString()
+        recovery = a.marker.exists()
+        if (!recovery) check(a.marker.createNewFile())
+        val protection = ContentBlocking.Settings.Builder()
+            .antiTracking(ContentBlocking.AntiTracking.STRICT)
+            .enhancedTrackingProtectionLevel(ContentBlocking.EtpLevel.STRICT)
+            .enhancedTrackingProtectionCategory(ContentBlocking.EtpCategory.STRICT)
+            .cookieBehaviorPrivateMode(COOKIES)
+            .queryParameterStrippingPrivateBrowsingEnabled(true)
+        Hooks.protection(options, protection)
+        val settings = GeckoRuntimeSettings.Builder()
+            .contentBlocking(protection.build())
+            .locales(options.getStringArray("languages"))
+            .preferredColorScheme(if (choice.dark) GeckoRuntimeSettings.COLOR_SCHEME_DARK
+                                  else GeckoRuntimeSettings.COLOR_SCHEME_LIGHT)
+            .automaticFontSizeAdjustment(false).fontSizeFactor(choice.scale)
+            .loginAutofillEnabled(false).remoteDebuggingEnabled(false).consoleOutput(false)
+        choice.profile?.let {
+            settings.screenSizeOverride(it.width, it.height).displayDensityOverride(it.density)
+                .displayDpiOverride(it.dpi)
+        }
+        runtime = GeckoRuntime.create(a.applicationContext, settings.build())
+        runtime.delegate = GeckoRuntime.Delegate {
+            activity?.finish()
+            android.os.Process.killProcess(android.os.Process.myPid())
+        }
+        session = GeckoSession(GeckoSessionSettings.Builder().contextId(id)
+            .usePrivateMode(Hooks.isPrivate(options)).useTrackingProtection(true)
+            .allowJavascript(true).userAgentMode(GeckoSessionSettings.USER_AGENT_MODE_MOBILE)
+            .viewportMode(GeckoSessionSettings.VIEWPORT_MODE_MOBILE).build())
+        session.contentBlockingDelegate = object : ContentBlocking.Delegate {
+            override fun onContentBlocked(s: GeckoSession, event: ContentBlocking.BlockEvent) { blocked++ }
+        }
+        if (recovery) clear() else begin()
+    }
+
+    private fun begin() {
+        session.open(runtime)
+        open = true
+        locked = false
+        activity?.render()
+    }
+
+    fun destroy() {
+        if (locked) return
+        locked = true
+        session.stop()
+        activity?.view?.releaseSession()
+        session.close()
+        open = false
+        runtime.storageController.clearDataForSessionContext(id)
+        clear()
+    }
+
+    private fun failed() {
+        attempt++
+        handler.removeCallbacks(timeout)
+        error = true
+        activity?.render()
+    }
+
+    fun clear() {
+        error = false
+        activity?.render()
+        val current = ++attempt
+        handler.postDelayed(timeout, 25000)
+        if (Hooks.fail()) return failed()
+        runtime.storageController.clearData(StorageController.ClearFlags.ALL).accept({
+            if (current == attempt) {
+                handler.removeCallbacks(timeout)
+                if (recovery) {
+                    recovery = false
+                    recovered = true
+                    begin()
+                } else if (activity?.marker?.delete() == true) runtime.shutdown()
+                else failed()
+            }
+        }, { if (current == attempt) failed() })
+    }
+}

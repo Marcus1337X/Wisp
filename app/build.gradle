@@ -3,7 +3,7 @@ plugins {
 }
 android {
     namespace = 'app.wisp.browser'
-    compileSdk = 37
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
     defaultConfig {
         applicationId = 'app.wisp.browser'
         minSdk = 28

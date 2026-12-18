@@ -1,0 +1,59 @@
+package app.wisp.browser
+
+import android.content.Context
+import android.os.LocaleList
+import org.json.JSONObject
+import org.json.JSONException
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.time.ZoneId
+import java.util.Locale
+
+fun Context.profiles(): List<Profile> {
+    return try {
+        val source = assets.open("android-display-profiles-filtered.json").bufferedReader().use { it.readText() }
+        val items = JSONObject(source).getJSONArray("profiles")
+        val ids = mutableSetOf<String>()
+        List(items.length()) { index ->
+            with(items.getJSONObject(index)) {
+                val p = Profile(getString("id"), getInt("widthPx"), getInt("heightPx"),
+                    getInt("densityDpi"), getDouble("density").toFloat())
+                if (!ids.add(p.id) || p.id.isBlank() || p.width <= 0 || p.height <= p.width ||
+                    p.dpi <= 0 || p.density * 160 != p.dpi.toFloat()) return emptyList()
+                p
+            }
+        }
+    } catch (_: IOException) { emptyList() }
+      catch (_: JSONException) { emptyList() }
+}
+
+val languages = mapOf("US" to "en-US", "GB" to "en-GB", "JP" to "ja-JP",
+    "DE" to "de-DE", "FR" to "fr-FR")
+
+data class Region(val country: String, val zone: String)
+fun region(endpoint: String): Region? {
+    val client = URL(endpoint).openConnection() as HttpURLConnection
+    return try {
+        client.connectTimeout = 5000
+        client.readTimeout = 5000
+        client.instanceFollowRedirects = false
+        client.useCaches = false
+        val json = JSONObject(client.inputStream.bufferedReader().use { it.readText() })
+        val code = json.getString("country_code")
+        val zone = json.getJSONObject("timezone").getString("id")
+        if (json.getBoolean("success") && code in Locale.getISOCountries() &&
+            zone in ZoneId.getAvailableZoneIds()) Region(code, zone) else null
+    } catch (_: IOException) { null }
+      catch (_: JSONException) { null }
+    finally { client.disconnect() }
+}
+
+fun locales(region: Region?, manual: String?): Array<String> {
+    val system = LocaleList.getDefault()
+    val tag = manual ?: region?.let { r ->
+        languages[r.country] ?: (0 until system.size()).map { system[it] }
+            .firstOrNull { it.country == r.country }?.toLanguageTag()
+    } ?: return system.toLanguageTags().split(",").toTypedArray()
+    return arrayOf(tag, tag.substringBefore('-')).distinct().toTypedArray()
+}
