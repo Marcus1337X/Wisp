@@ -38,7 +38,7 @@ class BrowserActivity : Activity(), NavigationDelegate, GeckoSession.ContentDele
         view = GeckoView(this).apply { isSaveEnabled = false }
         content.addView(view, -1, -1)
         landing = layoutInflater.inflate(R.layout.start, content, false)
-        landing.findViewById<TextView>(R.id.subtitle).text = "无痕环境已就绪"
+        landing.findViewById<TextView>(R.id.subtitle).text = "无痕浏览 · DuckDuckGo 搜索"
         landing.isFocusableInTouchMode = true
         content.addView(landing)
         landing.requestFocus()
@@ -56,8 +56,8 @@ class BrowserActivity : Activity(), NavigationDelegate, GeckoSession.ContentDele
         settings.setOnClickListener { settingsSheet(Browser.preferences, true, Browser::configure) }
         findViewById<View>(R.id.history).setOnClickListener { showHistory(::visit) }
         address.setOnEditorActionListener { _, action, key ->
-            if (action == EditorInfo.IME_ACTION_GO || key?.keyCode == KeyEvent.KEYCODE_ENTER) {
-                if (key == null || key.action == KeyEvent.ACTION_DOWN) visit(address.text.toString().trim())
+            if (action == EditorInfo.IME_ACTION_GO || action == EditorInfo.IME_ACTION_SEARCH || key?.keyCode == KeyEvent.KEYCODE_ENTER) {
+                if (key == null || key.action == KeyEvent.ACTION_DOWN) submitAddress()
                 true
             } else false
         }
@@ -66,7 +66,7 @@ class BrowserActivity : Activity(), NavigationDelegate, GeckoSession.ContentDele
         fun updateEditor() {
             settings.visibility = if (address.hasFocus()) View.GONE else View.VISIBLE
             val clear = address.hasFocus() && address.text.isNotEmpty()
-            edit.contentDescription = if (clear) "清空网址" else "粘贴网址"
+            edit.contentDescription = if (clear) "清空输入" else "粘贴"
             edit.setImageResource(if (clear) R.drawable.ic_close else R.drawable.ic_content_paste)
             go.visibility = if (address.hasFocus()) View.VISIBLE else View.GONE
         }
@@ -82,10 +82,10 @@ class BrowserActivity : Activity(), NavigationDelegate, GeckoSession.ContentDele
                     address.requestFocus()
                     address.setText(text.toString().trim())
                     address.setSelection(address.length())
-                } else Toast.makeText(this,"剪贴板中没有网址",Toast.LENGTH_SHORT).show()
+                } else Toast.makeText(this,"剪贴板中没有文字",Toast.LENGTH_SHORT).show()
             }
         }
-        go.setOnClickListener { visit(address.text.toString().trim()) }
+        go.setOnClickListener { submitAddress() }
         previous = findViewById(R.id.previous)
         next = findViewById(R.id.next)
         previous.setOnClickListener { Browser.session.goBack() }
@@ -96,12 +96,7 @@ class BrowserActivity : Activity(), NavigationDelegate, GeckoSession.ContentDele
                 getSystemService(InputMethodManager::class.java).showSoftInput(address, 0)
             } else Browser.session.reload()
         }
-        val infoButton = findViewById<Button>(R.id.details)
-        if (resources.configuration.screenWidthDp < 360) {
-            infoButton.text = ""
-            infoButton.layoutParams.width = dp(48)
-        }
-        infoButton.setOnClickListener { details() }
+        findViewById<View>(R.id.details).setOnClickListener { details() }
         findViewById<View>(R.id.destroy).setOnClickListener { confirm() }
         Browser.attach(this)
         updateScreenProtection()
@@ -200,9 +195,13 @@ class BrowserActivity : Activity(), NavigationDelegate, GeckoSession.ContentDele
             url.none { it.isWhitespace() || it == '\\' }
     }
 
-    private fun visit(input: String) {
+    private fun submitAddress() {
+        val text = address.text.toString().trim()
+        if (text.isNotEmpty()) visit(addressTarget(text))
+    }
+
+    private fun visit(url: String) {
         if (Browser.locked) return
-        val url = if ("://" in input) input else "https://$input"
         val valid = try {
             val uri = URI(url)
             web(url) && uri.port <= 65535 && (uri.host != null || ':' !in uri.rawAuthority)

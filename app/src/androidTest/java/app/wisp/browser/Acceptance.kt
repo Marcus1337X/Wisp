@@ -172,6 +172,7 @@ class Acceptance {
 
     fun navigate(path: String) {
         val url = if (path.startsWith("/")) base + path else path
+        await("地址栏可用") { element("地址栏")?.isEnabled == true }
         val field = element("地址栏")!!
         field.click()
         field.text = url

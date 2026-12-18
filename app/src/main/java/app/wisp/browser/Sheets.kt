@@ -45,7 +45,7 @@ fun Activity.sheet(
         text = cancel
         setTextColor(getColor(R.color.pine))
         setOnClickListener { dialog.dismiss() }
-    })
+    }, LinearLayout.LayoutParams(0, dp(52), 1f))
     actions.addView(MaterialButton(this).apply {
         text = accept
         if (destructive) {
@@ -53,7 +53,7 @@ fun Activity.sheet(
             setTextColor(getColor(R.color.mist))
         }
         setOnClickListener { agreed = true; dialog.dismiss() }
-    }, LinearLayout.LayoutParams(-2, dp(52)).apply { marginStart = dp(12) })
+    }, LinearLayout.LayoutParams(0, dp(52), 1f).apply { if (cancel != null) marginStart = dp(12) })
     body.addView(actions, -1, -2)
     dialog.setContentView(NestedScrollView(this).apply { addView(body) })
     dialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
